@@ -1,63 +1,78 @@
 package ui;
 
+import bomb.Bomb;
 import entity.Player;
 import entity.bot.BossBot;
+import entity.bot.BotSpawner;
 import entity.bot.DollBot;
 import entity.bot.KondoriaBot;
-import entity.bot.BotSpawner;
 import entity.mob.Mob;
 import entity.mob.Mobs;
-import bomb.Bomb;
 import item.Item;
 import map.GameMap;
 import ui.screen.LevelSelectScreen;
+import utils.Direction;
+import utils.KeyBindings;
+import utils.KeyBindings.Action;
 import utils.SaveManager;
 import utils.SoundManager;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 
 public class GamePanel extends JPanel {
-
-    private final int TILE_SIZE = 32;
-    private static final int HUD_HEIGHT = 45; // Viền phía trên dành cho chữ thông số (HP, Power, Level...)
+    private static final int TILE_SIZE = 32;
+    private static final int HUD_HEIGHT = 60;
 
     private final GameFrame parentFrame;
     private final int currentLevel;
     private final int playerCount;
 
     private final GameMap gameMap;
+    private final KeyBindings keyBindings;
+    private final Set<Integer> pressedKeys = new HashSet<>();
+
     private final List<Player> players;
     private final List<Bomb> activeBombs;
     private final List<Item> activeItems;
     private final Timer gameTimer;
-    private boolean isLevelCompleted = false;
+
+    private boolean isLevelCompleted;
 
     public GamePanel(GameFrame parentFrame, int levelIndex, int playerCount) {
         this(parentFrame, levelIndex, playerCount, null);
     }
 
-    public GamePanel(GameFrame parentFrame, int levelIndex, int playerCount, Properties saveProps) {
+    public GamePanel(GameFrame parentFrame, int levelIndex,
+                     int playerCount, Properties saveProps) {
         this.parentFrame = parentFrame;
+        this.keyBindings = parentFrame != null
+                ? parentFrame.getKeyBindings()
+                : new KeyBindings();
         this.currentLevel = levelIndex;
         this.playerCount = Math.clamp(playerCount, 1, 2);
 
         setFocusable(true);
         setBackground(Color.DARK_GRAY);
 
-        Mobs.MOBS.clear();
-        gameMap =GameMap.getInstance();
+        Mobs.clear();
+        gameMap = GameMap.getInstance();
         gameMap.loadLevelMap(levelIndex);
 
         activeBombs = new ArrayList<>();
         activeItems = new ArrayList<>();
         players = new ArrayList<>();
 
+        // Khôi phục bản đồ và thực thể. Nếu nạp lỗi thì khởi tạo lại màn.
         if (saveProps != null) {
             try {
                 String gridStr = saveProps.getProperty("mapGrid");
@@ -67,86 +82,123 @@ public class GamePanel extends JPanel {
                     int width = gameMap.getWidth();
                     int[][] loadedGrid = new int[height][width];
                     int index = 0;
+
                     for (int y = 0; y < height; y++) {
                         for (int x = 0; x < width; x++) {
                             if (index < parts.length) {
-                                loadedGrid[y][x] = Integer.parseInt(parts[index++]);
+                                int tile = Integer.parseInt(parts[index++]);
+
+                                // Bom đang hoạt động không được lưu, nên bỏ dấu bom cũ.
+                                loadedGrid[y][x] = tile == Bomb.TILE_BOMB_PLAYER_ON
+                                        || tile == Bomb.TILE_BOMB_SOLID
+                                        ? Bomb.TILE_EMPTY : tile;
                             }
                         }
                     }
+
                     gameMap.setGrid(loadedGrid);
                 }
 
-                int savedPlayerCount = Integer.parseInt(saveProps.getProperty("playerCount", "1"));
+                int savedPlayerCount = Integer.parseInt(
+                        saveProps.getProperty("playerCount", "1")
+                );
+
                 for (int i = 0; i < savedPlayerCount; i++) {
-                    Player p = new Player(TILE_SIZE, TILE_SIZE, gameMap.getGrid());
-                    p.setPlayerName("Player " + (i + 1));
-                    p.setX(Double.parseDouble(saveProps.getProperty("player_" + i + "_x", String.valueOf(TILE_SIZE))));
-                    p.setY(Double.parseDouble(saveProps.getProperty("player_" + i + "_y", String.valueOf(TILE_SIZE))));
-                    p.setHp(Integer.parseInt(saveProps.getProperty("player_" + i + "_hp", "3")));
-                    p.setPower(Integer.parseInt(saveProps.getProperty("player_" + i + "_power", "1")));
-                    p.setSpeed(Integer.parseInt(saveProps.getProperty("player_" + i + "_speed", "2")));
-                    players.add(p);
-                    Mobs.add(p);
+                    Player player = new Player(TILE_SIZE, TILE_SIZE, gameMap.getGrid());
+                    player.setPlayerName("Player " + (i + 1));
+
+                    String prefix = "player_" + i + "_";
+                    player.setX(Double.parseDouble(
+                            saveProps.getProperty(prefix + "x", String.valueOf(TILE_SIZE))
+                    ));
+                    player.setY(Double.parseDouble(
+                            saveProps.getProperty(prefix + "y", String.valueOf(TILE_SIZE))
+                    ));
+                    player.setHp(Integer.parseInt(saveProps.getProperty(prefix + "hp", "3")));
+                    player.setPower(Integer.parseInt(saveProps.getProperty(prefix + "power", "1")));
+                    player.setSpeed(Integer.parseInt(saveProps.getProperty(prefix + "speed", "2")));
+
+                    players.add(player);
+                    if (player.isSurvival()) {
+                        Mobs.add(player);
+                    }
                 }
 
                 int botCount = Integer.parseInt(saveProps.getProperty("botCount", "0"));
                 Player[] activePlayersArray = players.toArray(new Player[0]);
+
                 for (int i = 0; i < botCount; i++) {
-                    String type = saveProps.getProperty("bot_" + i + "_type");
-                    double bx = Double.parseDouble(saveProps.getProperty("bot_" + i + "_x"));
-                    double by = Double.parseDouble(saveProps.getProperty("bot_" + i + "_y"));
-                    int bhp = Integer.parseInt(saveProps.getProperty("bot_" + i + "_hp"));
+                    String prefix = "bot_" + i + "_";
+                    String type = saveProps.getProperty(prefix + "type");
+                    double bx = Double.parseDouble(saveProps.getProperty(prefix + "x"));
+                    double by = Double.parseDouble(saveProps.getProperty(prefix + "y"));
+                    int bhp = Integer.parseInt(saveProps.getProperty(prefix + "hp"));
 
                     if (type != null && type.contains("DollBot")) {
-                        DollBot bot = new DollBot(bx, by, TILE_SIZE, TILE_SIZE, 1, bhp, 1, 1200, activePlayersArray[0], gameMap.getGrid());
+                        DollBot bot = new DollBot(
+                                bx, by, TILE_SIZE, TILE_SIZE, 1, bhp, 1, 1200,
+                                activePlayersArray, gameMap.getGrid()
+                        );
                         Mobs.add(bot);
                     } else if (type != null && type.contains("KondoriaBot")) {
-                        KondoriaBot bot = new KondoriaBot(bx, by, TILE_SIZE, TILE_SIZE, 1, bhp, 1, 1000, activePlayersArray, gameMap.getGrid());
+                        KondoriaBot bot = new KondoriaBot(
+                                bx, by, TILE_SIZE, TILE_SIZE, 1, bhp, 1, 1000,
+                                activePlayersArray, gameMap.getGrid()
+                        );
                         Mobs.add(bot);
                     } else if (type != null && type.contains("BossBot")) {
-                        BossBot boss = new BossBot(bx, by, TILE_SIZE, TILE_SIZE, 1, bhp, 6000, gameMap.getGrid());
+                        BossBot boss = new BossBot(
+                                bx, by, TILE_SIZE, TILE_SIZE, 1, bhp, 6000, gameMap.getGrid()
+                        );
                         Mobs.add(boss);
                     }
                 }
-
             } catch (Exception e) {
+                players.clear();
+                Mobs.clear();
+                gameMap.loadLevelMap(levelIndex);
                 initDefaultGame(levelIndex, this.playerCount);
             }
         } else {
             initDefaultGame(levelIndex, this.playerCount);
         }
 
-        // Tự động căn chỉnh lại kích thước theo Map vừa nạp
         adjustWindowSize();
         loadItemsFromGrid();
 
+        // Chỉ xử lý một lần cho mỗi lần nhấn, kể cả khi hệ điều hành lặp phím.
         addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
+                if (!pressedKeys.add(e.getKeyCode())) return;
+
                 if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
                     gameTimer.stop();
                     SaveManager.saveGameProgress(currentLevel, players, gameMap.getGrid());
-                    JOptionPane.showMessageDialog(GamePanel.this, "Đã lưu tiến trình màn chơi!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(
+                            GamePanel.this, "Đã lưu tiến trình màn chơi!",
+                            "Thông báo", JOptionPane.INFORMATION_MESSAGE
+                    );
                     parentFrame.showScreen("LEVEL_SELECT");
+                    return;
                 }
 
-                if (!players.isEmpty() && players.getFirst().isSurvival()) {
-                    handlePlayer1Input(e, true);
-                }
-                if (players.size() >= 2 && players.get(1).isSurvival()) {
-                    handlePlayer2Input(e, true);
-                }
+                handlePlayerInput(e.getKeyCode(), true);
             }
 
             @Override
             public void keyReleased(KeyEvent e) {
-                if (!players.isEmpty()) {
-                    handlePlayer1Input(e, false);
-                }
-                if (players.size() >= 2) {
-                    handlePlayer2Input(e, false);
-                }
+                pressedKeys.remove(e.getKeyCode());
+                handlePlayerInput(e.getKeyCode(), false);
+            }
+        });
+
+        // Tránh giữ hướng di chuyển khi cửa sổ mất focus trước lúc nhả phím.
+        addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                pressedKeys.clear();
+                players.forEach(Player::clearMovement);
             }
         });
 
@@ -157,17 +209,30 @@ public class GamePanel extends JPanel {
 
         gameTimer.start();
     }
+    // Tạm dừng ván trong lúc chỉnh âm lượng. Nhạc nền vẫn chạy để nghe thử.
+    void withPausedGame(Runnable action) {
+        boolean wasRunning = gameTimer.isRunning();
 
+        gameTimer.stop();
+        pressedKeys.clear();
+        players.forEach(Player::clearMovement);
+
+        try {
+            action.run();
+        } finally {
+            if (wasRunning) {
+                gameTimer.start();
+            }
+            requestFocusInWindow();
+        }
+    }
     public void adjustWindowSize() {
         if (gameMap == null) return;
 
-        // Tính kích thước thực tế dựa vào độ rộng x độ cao ô của Map cài vào
         int mapWidthPixel = gameMap.getWidth() * TILE_SIZE;
         int mapHeightPixel = gameMap.getHeight() * TILE_SIZE + HUD_HEIGHT;
-
         Dimension dim = new Dimension(mapWidthPixel, mapHeightPixel);
 
-        // Thiết lập kích thước lý tưởng cho Panel
         setPreferredSize(dim);
         setMinimumSize(dim);
         setSize(dim);
@@ -181,10 +246,10 @@ public class GamePanel extends JPanel {
 
     private void loadItemsFromGrid() {
         int[][] grid = gameMap.getGrid();
+
         for (int y = 0; y < grid.length; y++) {
             for (int x = 0; x < grid[y].length; x++) {
-                int val = grid[y][x];
-                Item.ItemType type = switch (val) {
+                Item.ItemType type = switch (grid[y][x]) {
                     case 5 -> Item.ItemType.DAMAGE_UP;
                     case 6 -> Item.ItemType.SPEED_UP;
                     case 7 -> Item.ItemType.RANGE_UP;
@@ -200,49 +265,47 @@ public class GamePanel extends JPanel {
         }
     }
 
-    private void handlePlayer1Input(KeyEvent e, boolean isPressed) {
-        Player p1 = players.getFirst();
-        int key = e.getKeyCode();
-        if (key == KeyEvent.VK_W || key == KeyEvent.VK_S || key == KeyEvent.VK_A || key == KeyEvent.VK_D || key == KeyEvent.VK_SPACE) {
-            if (isPressed) {
-                if (key == KeyEvent.VK_SPACE) {
-                    p1.dropBomb(gameMap.getGrid(), activeBombs);
-                } else {
-                    p1.handleKeyPressed(e, activeBombs);
+    // Tra phím theo cấu hình rồi gửi hành động cho đúng người chơi.
+    private void handlePlayerInput(int keyCode, boolean pressed) {
+        for (int i = 0; i < Math.min(2, players.size()); i++) {
+            Player player = players.get(i);
+            Action action = keyBindings.getAction(i + 1, keyCode);
+
+            if (action == null || (pressed && !player.isSurvival())) continue;
+
+            switch (action) {
+                case UP -> player.setMoving(Direction.UP, pressed);
+                case DOWN -> player.setMoving(Direction.DOWN, pressed);
+                case LEFT -> player.setMoving(Direction.LEFT, pressed);
+                case RIGHT -> player.setMoving(Direction.RIGHT, pressed);
+                case BOMB -> {
+                    if (pressed) player.dropBomb(gameMap.getGrid(), activeBombs);
                 }
-            } else {
-                p1.handleKeyReleased(e);
+                case REVIVE -> {
+                    if (pressed) reviveTeammate(i);
+                }
             }
         }
     }
 
-    private void handlePlayer2Input(KeyEvent e, boolean isPressed) {
-        if (players.size() < 2) return;
-        Player p2 = players.get(1);
-        int key = e.getKeyCode();
+    // Người đã chết vẫn nằm trong players để đồng đội hồi sinh tại chỗ.
+    private void reviveTeammate(int playerIndex) {
+        if (players.size() != 2) return;
 
-        if (key == KeyEvent.VK_UP || key == KeyEvent.VK_DOWN || key == KeyEvent.VK_LEFT || key == KeyEvent.VK_RIGHT || key == KeyEvent.VK_ENTER) {
-            if (isPressed) {
-                if (key == KeyEvent.VK_ENTER) {
-                    p2.dropBomb(gameMap.getGrid(), activeBombs);
-                } else {
-                    p2.handleKeyPressed(mapToP2Key(e), activeBombs);
-                }
-            } else {
-                p2.handleKeyReleased(mapToP2Key(e));
-            }
+        Player rescuer = players.get(playerIndex);
+        Player teammate = players.get(1 - playerIndex);
+
+        if (!rescuer.isSurvival() || teammate.isSurvival()) return;
+
+        double dx = rescuer.getBounds().getCenterX() - teammate.getBounds().getCenterX();
+        double dy = rescuer.getBounds().getCenterY() - teammate.getBounds().getCenterY();
+        double reviveRadius = TILE_SIZE * 1.5;
+
+        if (dx * dx + dy * dy > reviveRadius * reviveRadius) return;
+
+        if (teammate.revive() && !Mobs.MOBS.contains(teammate)) {
+            Mobs.add(teammate);
         }
-    }
-
-    private KeyEvent mapToP2Key(KeyEvent e) {
-        int code = e.getKeyCode();
-        int mappedCode = code;
-        if (code == KeyEvent.VK_UP) mappedCode = KeyEvent.VK_W;
-        else if (code == KeyEvent.VK_DOWN) mappedCode = KeyEvent.VK_S;
-        else if (code == KeyEvent.VK_LEFT) mappedCode = KeyEvent.VK_A;
-        else if (code == KeyEvent.VK_RIGHT) mappedCode = KeyEvent.VK_D;
-
-        return new KeyEvent(e.getComponent(), e.getID(), e.getWhen(), e.getModifiersEx(), mappedCode, e.getKeyChar());
     }
 
     private void initDefaultGame(int levelIndex, int numPlayers) {
@@ -252,16 +315,18 @@ public class GamePanel extends JPanel {
         };
 
         for (int i = 0; i < numPlayers; i++) {
-            Player p = new Player(spawnPositions[i][0], spawnPositions[i][1], gameMap.getGrid());
-            p.setPlayerName("Player " + (i + 1));
-            players.add(p);
-            Mobs.add(p);
+            Player player = new Player(
+                    spawnPositions[i][0], spawnPositions[i][1], gameMap.getGrid()
+            );
+            player.setPlayerName("Player " + (i + 1));
+            players.add(player);
+            Mobs.add(player);
         }
 
         initBots(levelIndex, numPlayers);
     }
 
-
+    // Tọa độ và loại bot được bố trí riêng cho từng màn.
     private void initBots(int levelIndex, int numPlayers) {
         BotSpawner.setGrid(gameMap.getGrid());
 
@@ -298,11 +363,9 @@ public class GamePanel extends JPanel {
 
             case 5:
                 BotSpawner.spawn("Boss", 15, 10, levelIndex, numPlayers);
-
                 BotSpawner.spawn("Doll", 26, 2, levelIndex, numPlayers);
                 BotSpawner.spawn("Doll", 3, 17, levelIndex, numPlayers);
                 BotSpawner.spawn("Doll", 15, 17, levelIndex, numPlayers);
-
                 BotSpawner.spawn("Kondoria", 24, 10, levelIndex, numPlayers);
                 BotSpawner.spawn("Kondoria", 6, 8, levelIndex, numPlayers);
                 break;
@@ -310,10 +373,8 @@ public class GamePanel extends JPanel {
             case 6:
                 BotSpawner.spawn("Boss", 7, 6, levelIndex, numPlayers);
                 BotSpawner.spawn("Boss", 22, 12, levelIndex, numPlayers);
-
                 BotSpawner.spawn("Doll", 2, 2, levelIndex, numPlayers);
                 BotSpawner.spawn("Doll", 27, 17, levelIndex, numPlayers);
-
                 BotSpawner.spawn("Kondoria", 5, 12, levelIndex, numPlayers);
                 BotSpawner.spawn("Kondoria", 24, 7, levelIndex, numPlayers);
                 BotSpawner.spawn("Kondoria", 14, 5, levelIndex, numPlayers);
@@ -327,27 +388,28 @@ public class GamePanel extends JPanel {
         }
     }
 
-
+    // Cập nhật nhân vật, item và bom rồi kiểm tra kết quả màn.
     private void updateGame() {
         if (isLevelCompleted) return;
 
         for (int i = 0; i < Mobs.MOBS.size(); i++) {
-            Mob mob = Mobs.MOBS.get(i);
-            mob.update();
+            Mobs.MOBS.get(i).update();
         }
 
         for (Item item : activeItems) {
-            for (Player p : players) {
-                if (p.isSurvival()) {
-                    item.update(p);
+            for (Player player : players) {
+                if (player.isSurvival()) {
+                    item.update(player);
                 }
             }
         }
+
         activeItems.removeIf(Item::isCollected);
 
         for (int i = Mobs.MOBS.size() - 1; i >= 0; i--) {
-            Mob m = Mobs.MOBS.get(i);
-            if (!m.isSurvival()) {
+            Mob mob = Mobs.MOBS.get(i);
+
+            if (!mob.isSurvival()) {
                 SoundManager.playSoundEffect("/audio/dead1.wav");
                 Mobs.MOBS.remove(i);
             }
@@ -356,15 +418,17 @@ public class GamePanel extends JPanel {
         for (int i = activeBombs.size() - 1; i >= 0; i--) {
             Bomb bomb = activeBombs.get(i);
             bomb.update();
+
             if (!bomb.isActive()) {
                 activeBombs.remove(i);
             }
         }
 
         boolean anyPlayerAlive = players.stream().anyMatch(Player::isSurvival);
+
         if (anyPlayerAlive) {
             long remainingBots = Mobs.MOBS.stream()
-                    .filter(m -> !(m instanceof Player) && m.isSurvival())
+                    .filter(mob -> !(mob instanceof Player) && mob.isSurvival())
                     .count();
 
             if (remainingBots == 0) {
@@ -374,8 +438,12 @@ public class GamePanel extends JPanel {
                 SaveManager.clearSaveFile();
 
                 SoundManager.playSoundEffect("/audio/quaman.wav");
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Chúc mừng! Đội của bạn đã vượt qua Cửa ải " + currentLevel + "!",
+                        "Chiến Thắng!", JOptionPane.INFORMATION_MESSAGE
+                );
 
-                JOptionPane.showMessageDialog(this, "Chúc mừng! Đội của bạn đã vượt qua Cửa ải " + currentLevel + "!", "Chiến Thắng!", JOptionPane.INFORMATION_MESSAGE);
                 parentFrame.showScreen("LEVEL_SELECT");
             }
         } else {
@@ -384,8 +452,11 @@ public class GamePanel extends JPanel {
             SaveManager.clearSaveFile();
 
             SoundManager.playSoundEffect("/audio/dead2.wav");
+            JOptionPane.showMessageDialog(
+                    this, "Tất cả người chơi đã hy sinh! Trò chơi kết thúc.",
+                    "Thua Cuộc", JOptionPane.ERROR_MESSAGE
+            );
 
-            JOptionPane.showMessageDialog(this, "Tất cả người chơi đã hy sinh! Trò chơi kết thúc.", "Thua Cuộc", JOptionPane.ERROR_MESSAGE);
             parentFrame.showScreen("LEVEL_SELECT");
         }
     }
@@ -395,29 +466,42 @@ public class GamePanel extends JPanel {
         super.paintComponent(g);
         Graphics2D g2d = (Graphics2D) g;
 
-        g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2d.setRenderingHint(
+                RenderingHints.KEY_TEXT_ANTIALIASING,
+                RenderingHints.VALUE_TEXT_ANTIALIAS_ON
+        );
 
-        // 1. VẼ THÔNG SỐ HUD PHÍA TRÊN MẮT ĐẦU TỪ TỌA ĐỘ (10, 15)
+        // Vẽ HUD ở trên cùng, rồi dịch gốc tọa độ xuống vùng bản đồ.
         g2d.setColor(Color.WHITE);
         g2d.setFont(new Font("Arial", Font.BOLD, 13));
 
         int yText = 15;
+
         for (int i = 0; i < players.size(); i++) {
-            Player p = players.get(i);
-            String status = p.isSurvival() ? "" : " [ĐÃ HY SINH]";
+            Player player = players.get(i);
+            String status = player.isSurvival() ? "" : " [ĐÃ HY SINH]";
+
             g2d.drawString(
-                    "P" + (i + 1) + " | HP: " + p.getHp()
-                            + " | Sức mạnh: " + p.getPower()
-                            + " | Tốc độ: " + p.getSpeed() + status,
+                    "P" + (i + 1) + " | HP: " + player.getHp()
+                            + " | Sát thương: " + player.getAttackPower()
+                            + " | Tầm nổ: " + player.getPower()
+                            + " | Tốc độ: " + player.getSpeed() + status,
                     10, yText
             );
+
             yText += 15;
         }
+
         g2d.drawString("Cửa ải: " + currentLevel + " [ESC để lưu & thoát]", 10, yText);
 
-        // 2. VẼ BẢN ĐỒ TỰ ĐỘNG BẮT ĐẦU TỪ Y = HUD_HEIGHT (DƯỚI THANH CHỮ)
-        g2d.translate(0, HUD_HEIGHT);
+        if (players.size() == 2) {
+            String p1 = KeyEvent.getKeyText(keyBindings.getKey(1, Action.REVIVE));
+            String p2 = KeyEvent.getKeyText(keyBindings.getKey(2, Action.REVIVE));
+            g2d.drawString("Hồi sinh khi đứng gần: P1 " + p1 + " | P2 " + p2,
+                    10, yText + 15);
+        }
 
+        g2d.translate(0, HUD_HEIGHT);
         gameMap.draw(g2d);
 
         for (Item item : activeItems) {
@@ -430,6 +514,18 @@ public class GamePanel extends JPanel {
 
         for (Mob mob : Mobs.MOBS) {
             mob.draw(g2d);
+        }
+
+        // Đánh dấu vị trí người đã chết để đồng đội biết cần đến đâu.
+        if (players.size() == 2) {
+            g2d.setColor(Color.YELLOW);
+
+            for (Player player : players) {
+                if (!player.isSurvival()) {
+                    g2d.drawString(player.getPlayerName() + " – Hồi sinh",
+                            (int) player.getX(), (int) player.getY() - 3);
+                }
+            }
         }
 
         g2d.translate(0, -HUD_HEIGHT);

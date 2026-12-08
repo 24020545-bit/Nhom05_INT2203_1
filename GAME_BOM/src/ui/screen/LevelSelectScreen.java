@@ -124,7 +124,7 @@ public class LevelSelectScreen extends JPanel {
 
     private JButton createLevelCardButton(int levelId, boolean isUnlocked) {
         JButton btn = new JButton() {
-            private boolean isHovered = false;
+            private boolean isHovered;
 
             {
                 addMouseListener(new MouseAdapter() {
@@ -147,22 +147,27 @@ public class LevelSelectScreen extends JPanel {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(
+                        RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON
+                );
 
                 int w = getWidth();
                 int h = getHeight();
                 int arc = Math.max(10, (int) (h * 0.16));
 
                 if (isUnlocked) {
+                    // Chỉ vẽ lớp sáng và viền vàng khi chuột đang nằm trên nút.
                     if (isHovered) {
                         g2.setColor(new Color(255, 255, 200, 55));
                         g2.fillRoundRect(2, 2, w - 4, h - 4, arc, arc);
-                    }
 
-                    g2.setStroke(new BasicStroke(isHovered ? 5f : 3.5f));
-                    g2.setColor(isHovered ? new Color(255, 240, 80) : new Color(245, 175, 25));
-                    g2.drawRoundRect(2, 2, w - 5, h - 5, arc, arc);
+                        g2.setStroke(new BasicStroke(5f));
+                        g2.setColor(new Color(255, 240, 80));
+                        g2.drawRoundRect(2, 2, w - 5, h - 5, arc, arc);
+                    }
                 } else {
+                    // Làm tối ải khóa và vẽ chữ ở giữa.
                     g2.setColor(new Color(0, 0, 0, 145));
                     g2.fillRoundRect(2, 2, w - 4, h - 4, arc, arc);
 
@@ -173,6 +178,7 @@ public class LevelSelectScreen extends JPanel {
                     int fontSize = Math.max(11, (int) (h * 0.12));
                     g2.setColor(new Color(220, 220, 220));
                     g2.setFont(new Font("Arial", Font.BOLD, fontSize));
+
                     String text = "CHƯA MỞ";
                     FontMetrics fm = g2.getFontMetrics();
                     int tx = (w - fm.stringWidth(text)) / 2;
@@ -188,7 +194,9 @@ public class LevelSelectScreen extends JPanel {
         btn.setBorderPainted(false);
         btn.setFocusPainted(false);
         btn.setOpaque(false);
-        btn.setCursor(new Cursor(isUnlocked ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        btn.setCursor(new Cursor(
+                isUnlocked ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR
+        ));
         btn.setEnabled(isUnlocked);
 
         return btn;

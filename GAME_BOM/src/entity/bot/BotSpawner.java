@@ -1,4 +1,3 @@
-
 package entity.bot;
 
 import entity.Player;
@@ -6,7 +5,6 @@ import entity.mob.Mob;
 import entity.mob.Mobs;
 
 public class BotSpawner {
-
     private static final int TILE_SIZE = 32;
     private static int[][] currentGrid;
 
@@ -19,8 +17,6 @@ public class BotSpawner {
 
     public static void spawn(String type, int tileX, int tileY,
                              int levelIndex, int numPlayers) {
-
-        // Kiem tra du lieu dau vao
         if (currentGrid == null) {
             throw new IllegalStateException("Grid has not been initialized!");
         }
@@ -34,63 +30,58 @@ public class BotSpawner {
             throw new IllegalArgumentException("Invalid spawn position!");
         }
 
-        // Lay danh sach nguoi choi con song
+        // Doll và Kondoria nhận danh sách người chơi để tự chọn mục tiêu.
         Player[] allPlayers = Mobs.MOBS.stream()
-                .filter(m -> m instanceof Player && m.isSurvival())
-                .map(m -> (Player) m)
+                .filter(mob -> mob instanceof Player && mob.isSurvival())
+                .map(mob -> (Player) mob)
                 .toArray(Player[]::new);
 
-        Player target = allPlayers.length > 0 ? allPlayers[0] : null;
-
-        // Bonus HP khi choi 2 nguoi
         int playerBonus = numPlayers >= 2 ? 3 : 0;
 
-        // Chi so co ban
-        double baseSpeed=0;
-        double baseHp=0;
-        double basePower=0;
-        double baseCooldown=0;
+        double baseSpeed = 0;
+        double baseHp = 0;
+        double basePower = 0;
+        double baseCooldown = 0;
 
+        // Tính chỉ số của từng loại bot theo độ khó của màn.
         switch (type) {
             case "Doll":
-                baseSpeed = Math.min(5, 2+(levelIndex-1)*0.25);
-                baseHp = 5+(levelIndex-1)*2;
-                basePower = 1*(1+(levelIndex-1)*0.25);
-                baseCooldown = Math.max(500, 1000*(1-(levelIndex-1)*0.05));
+                baseSpeed = Math.min(5, 2 + (levelIndex - 1) * 0.25);
+                baseHp = 5 + (levelIndex - 1) * 2;
+                basePower = 1 + (levelIndex - 1) * 0.25;
+                baseCooldown = Math.max(500, 1000 * (1 - (levelIndex - 1) * 0.05));
                 break;
 
             case "Kondoria":
-                baseSpeed = Math.min(4, 1+(levelIndex-1)*0.25);
-                baseHp = 4+(levelIndex-1)*2;
-                basePower = 1+(levelIndex-1)*0.25;
-                baseCooldown = Math.max(750, 1500*(1-(levelIndex-1)*0.05));
+                baseSpeed = Math.min(4, 1 + (levelIndex - 1) * 0.25);
+                baseHp = 4 + (levelIndex - 1) * 2;
+                basePower = 1 + (levelIndex - 1) * 0.25;
+                baseCooldown = Math.max(750, 1500 * (1 - (levelIndex - 1) * 0.05));
                 break;
 
             case "Boss":
-                baseSpeed = Math.min(4, 1+(levelIndex-1)*0.25);
-                baseHp = 20+(levelIndex-1)*3;
-                baseCooldown = Math.max(4000, 8000*(1-(levelIndex-1)*0.05));
+                baseSpeed = Math.min(4, 1 + (levelIndex - 1) * 0.25);
+                baseHp = 20 + (levelIndex - 1) * 3;
+                baseCooldown = Math.max(4000, 8000 * (1 - (levelIndex - 1) * 0.05));
                 break;
 
             default:
                 return;
         }
 
-        // Chi so cuoi cung: su dung so nguyen
-        int finalHp = (int)baseHp + playerBonus;
-        int finalSpeed = (int)baseSpeed;
-        int finalPower = (int)basePower;
-        long finalCooldown = (int)baseCooldown;
+        int finalHp = (int) baseHp + playerBonus;
+        int finalSpeed = (int) baseSpeed;
+        int finalPower = (int) basePower;
+        long finalCooldown = (int) baseCooldown;
 
         double x = tileX * TILE_SIZE;
         double y = tileY * TILE_SIZE;
 
-        // Khoi tao bot
         Mob bot = switch (type) {
             case "Doll" -> new DollBot(
                     x, y, TILE_SIZE, TILE_SIZE,
                     finalSpeed, finalHp, finalPower,
-                    finalCooldown, target, currentGrid
+                    finalCooldown, allPlayers, currentGrid
             );
 
             case "Kondoria" -> new KondoriaBot(

@@ -1,104 +1,137 @@
 package ui;
 
-import ui.screen.*;
+import ui.screen.GameSettingScreen;
+import ui.screen.HomeScreen;
+import ui.screen.KeyBindScreen;
+import ui.screen.LevelSelectScreen;
+import utils.KeyBindings;
+import utils.SaveManager;
+import utils.SoundManager;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.Properties;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-import java.net.URL;
 
 public class GameFrame extends JFrame {
     private final CardLayout cardLayout;
     private final JPanel containerPanel;
-
-    private HomeScreen homeScreen;
-    private GameSettingScreen gameSettingScreen;
-    private KeyBindScreen keyBindScreen;
-    private LevelSelectScreen levelSelectScreen;
+    private final LevelSelectScreen levelSelectScreen;
+    private final KeyBindings keyBindings = KeyBindings.load();
 
     private int playerCount = 1;
-    private Clip bgClip;
 
     public GameFrame() {
-        utils.SaveManager.loadGame();
+        SaveManager.loadGame();
+
         setTitle("Bomberman Game");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
-        // Kích thước mặc định khi mở game
         setSize(800, 600);
         setResizable(true);
 
         cardLayout = new CardLayout();
         containerPanel = new JPanel(cardLayout);
-
-        homeScreen = new HomeScreen(this);
-        gameSettingScreen = new GameSettingScreen(this);
-        keyBindScreen = new KeyBindScreen(this);
         levelSelectScreen = new LevelSelectScreen(this);
 
-        containerPanel.add(homeScreen, "HOME");
-        containerPanel.add(gameSettingScreen, "GAME_SETTING");
-        containerPanel.add(keyBindScreen, "KEY_BIND");
+        containerPanel.add(new HomeScreen(this), "HOME");
+        containerPanel.add(new GameSettingScreen(this), "GAME_SETTING");
+        containerPanel.add(new KeyBindScreen(this), "KEY_BIND");
         containerPanel.add(levelSelectScreen, "LEVEL_SELECT");
 
         add(containerPanel);
+        setJMenuBar(createAudioMenu());
+
         cardLayout.show(containerPanel, "HOME");
-
-        // Bắt đầu phát nhạc ngay khi khởi tạo Frame
-        playMenuMusic();
-
+        SoundManager.playMenuMusic();
         setLocationRelativeTo(null);
     }
 
-    // Hàm phát nhạc
-    public void playMenuMusic() {
-        try {
-            if (bgClip != null && bgClip.isRunning()) return;
+    private JMenuBar createAudioMenu() {
+        JMenuBar menuBar = new JMenuBar();
 
-            URL url = getClass().getResource("/audio/homestart.wav");
-            if (url != null) {
-                AudioInputStream audioIn = AudioSystem.getAudioInputStream(url);
-                bgClip = AudioSystem.getClip();
-                bgClip.open(audioIn);
-                bgClip.loop(Clip.LOOP_CONTINUOUSLY);
-                bgClip.start();
-            } else {
-                System.err.println("Không tìm thấy file âm thanh: /audio/homestart.wav");
+        JMenu audioMenu = new JMenu("Âm thanh");
+        JMenuItem volumeItem = new JMenuItem("Chỉnh âm lượng…");
+        volumeItem.addActionListener(event -> openAudioSettings());
+        audioMenu.add(volumeItem);
+        menuBar.add(audioMenu);
+
+        // Khung tên bài và nút điều khiển ở bên phải thanh trên cùng.
+        JLabel musicLabel = new JLabel("Nhạc nền");
+        musicLabel.setPreferredSize(new Dimension(205, 24));
+
+        JButton toggleMusic = new JButton("Tạm dừng");
+        toggleMusic.addActionListener(event -> {
+            SoundManager.setMusicPaused(!SoundManager.isMusicPaused());
+
+            // Trả điều khiển bàn phím về màn chơi sau khi bấm nút.
+            GamePanel activeGame = findVisibleGamePanel();
+            if (activeGame != null) {
+                activeGame.requestFocusInWindow();
             }
-        } catch (Exception e) {
-            System.err.println("Lỗi phát nhạc menu: " + e.getMessage());
+        });
+
+        Runnable refreshMusic = () -> {
+            String title = SoundManager.getMusicTitle();
+            boolean paused = SoundManager.isMusicPaused();
+            String prefix = paused ? "Tạm dừng: " : "Đang phát: ";
+
+            musicLabel.setText(title == null ? "Nhạc nền" : prefix + title);
+            musicLabel.setToolTipText(title);
+            toggleMusic.setText(paused ? "Phát tiếp" : "Tạm dừng");
+            toggleMusic.setEnabled(title != null);
+        };
+
+        // Khi đổi bài hoặc đổi trạng thái phát, cập nhật lại khung nhạc.
+        SoundManager.addMusicListener(event -> refreshMusic.run());
+        refreshMusic.run();
+
+        JPanel musicBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 2));
+        musicBar.setBorder(
+                BorderFactory.createMatteBorder(0, 1, 0, 0, new Color(210, 215, 220))
+        );
+        musicBar.add(musicLabel);
+        musicBar.add(toggleMusic);
+
+        menuBar.add(Box.createHorizontalGlue());
+        menuBar.add(musicBar);
+
+        return menuBar;
+    }
+
+    private GamePanel findVisibleGamePanel() {
+        for (Component component : containerPanel.getComponents()) {
+            if (component.isVisible() && component instanceof GamePanel panel) {
+                return panel;
+            }
+        }
+
+        return null;
+    }
+
+    private void openAudioSettings() {
+        GamePanel activeGame = findVisibleGamePanel();
+
+        if (activeGame != null) {
+            activeGame.withPausedGame(() -> AudioSettingsDialog.show(this));
+        } else {
+            AudioSettingsDialog.show(this);
         }
     }
 
-    // Hàm dừng nhạc
-    public void stopMenuMusic() {
-        if (bgClip != null && bgClip.isRunning()) {
-            bgClip.stop();
-        }
+    public KeyBindings getKeyBindings() {
+        return keyBindings;
     }
-
 
     public void showScreen(String name) {
-
-        if (name.equals("LEVEL_SELECT")) {
-            // Cập nhật trạng thái mở/khóa của các ải
+        if ("LEVEL_SELECT".equals(name)) {
             levelSelectScreen.buildLevelButtons();
         }
 
-        // Bật nhạc ở các màn hình menu
-        if (name.equals("HOME")
-                || name.equals("GAME_SETTING")
-                || name.equals("KEY_BIND")
-                || name.equals("LEVEL_SELECT")) {
-
-            playMenuMusic();
-        }
-
-        // Chuyển màn hình
         cardLayout.show(containerPanel, name);
+
+        if ("HOME".equals(name) || "GAME_SETTING".equals(name)
+                || "KEY_BIND".equals(name) || "LEVEL_SELECT".equals(name)) {
+            SoundManager.playMenuMusic();
+        }
     }
 
     public int getPlayerCount() {
@@ -110,32 +143,22 @@ public class GameFrame extends JFrame {
     }
 
     public void startLevel(int levelIndex) {
-        // Tắt nhạc menu khi vào chơi game
-        stopMenuMusic();
-
-        GamePanel gamePanel = new GamePanel(this, levelIndex, playerCount);
-        containerPanel.add(gamePanel, "GAME_PLAY_" + levelIndex);
-        cardLayout.show(containerPanel, "GAME_PLAY_" + levelIndex);
-
-        gamePanel.adjustWindowSize();
-        gamePanel.requestFocusInWindow();
+        startLevelWithSave(levelIndex, null);
     }
 
     public void startLevelWithSave(int levelIndex, Properties saveProps) {
-        // Tắt nhạc menu khi tải lại ván chơi dở
-        stopMenuMusic();
-
         GamePanel gamePanel = new GamePanel(this, levelIndex, playerCount, saveProps);
-        containerPanel.add(gamePanel, "GAME_PLAY_" + levelIndex);
-        cardLayout.show(containerPanel, "GAME_PLAY_" + levelIndex);
+        String cardName = "GAME_PLAY_" + levelIndex;
+
+        containerPanel.add(gamePanel, cardName);
+        cardLayout.show(containerPanel, cardName);
 
         gamePanel.adjustWindowSize();
         gamePanel.requestFocusInWindow();
+        SoundManager.playGameMusic();
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            new GameFrame().setVisible(true);
-        });
+        SwingUtilities.invokeLater(() -> new GameFrame().setVisible(true));
     }
 }

@@ -6,51 +6,44 @@ import entity.mob.Mobs;
 import utils.Direction;
 import utils.RandomMovement;
 
-import java.awt.Graphics2D;
 import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.Image;
-import javax.swing.ImageIcon;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.ImageIcon;
 
 public class BossBot extends Mob {
-
     private static final int TILE_SIZE = 32;
     private static final int MAX_PATROL_TILES = 6;
     private static final int DETECT_RADIUS_TILES = 6;
 
     private static final String IMAGE_PATH = "/Bot/BossBot/";
+    private static final int MOVE_ANIM_DELAY = 10;
+    private static final int SUMMON_ANIM_DELAY = 16;
 
     private final int[][] mapHash;
-    private final int[][] patrolMapHash; // Bản đồ riêng có tường bao quanh vùng tuần tra
+    private final int[][] patrolMapHash;
     private final int startTileX;
     private final int startTileY;
 
     private final RandomMovement randomMovement;
     private final List<Mob> summonedMinions = new ArrayList<>();
 
-    // 4 hướng, mỗi hướng 4 frame (0: DOWN, 1: UP, 2: LEFT, 3: RIGHT)
     private final Image[][] moveImgs = new Image[4][4];
-
-    // 3 frame triệu hồi
     private final Image[] summonImgs = new Image[3];
 
-    // Animation di chuyển
     private int animIndex = 0;
     private int animTimer = 0;
-    private static final int MOVE_ANIM_DELAY = 10;
 
-    // Animation triệu hồi
     private boolean isSummoning = false;
     private int summonAnimIndex = 0;
     private int summonAnimTimer = 0;
-    private static final int SUMMON_ANIM_DELAY = 16;
 
     public BossBot(double x, double y, int width, int height,
                    int speed, int hp, long summonCooldown,
                    int[][] mapHash) {
-
         super(x, y, width, height, speed, 0, 0, hp, 0);
 
         this.mapHash = mapHash;
@@ -62,45 +55,32 @@ public class BossBot extends Mob {
 
         this.attackCooldown = summonCooldown;
         this.currentDirection = Direction.DOWN;
-
-        // Truyền patrolMapHash để RandomMovement tự đổi hướng khi chạm biên tuần tra
-        this.randomMovement = new RandomMovement(
-                x, y, width, height, speed, patrolMapHash
-        );
+        this.randomMovement = new RandomMovement(x, y, width, height, speed, patrolMapHash);
 
         loadImages();
     }
-
-    // ================= PATROL MAP SYNC =================
 
     private int[][] createPatrolMap() {
         if (mapHash == null || mapHash.length == 0) return new int[0][0];
         return new int[mapHash.length][mapHash[0].length];
     }
 
-    /**
-     * Đồng bộ trạng thái bản đồ trong vùng tuần tra,
-     * đồng thời khóa cứng (gán = 2) mọi ô nằm ngoài MAX_PATROL_TILES
-     */
     private void syncPatrolMap() {
         if (mapHash == null || patrolMapHash.length == 0) return;
 
-        for (int r = 0; r < mapHash.length; r++) {
-            for (int c = 0; c < mapHash[r].length; c++) {
-                boolean insidePatrol =
-                        Math.abs(c - startTileX) <= MAX_PATROL_TILES
-                                && Math.abs(r - startTileY) <= MAX_PATROL_TILES;
+        for (int row = 0; row < mapHash.length; row++) {
+            for (int col = 0; col < mapHash[row].length; col++) {
+                boolean insidePatrol = Math.abs(col - startTileX) <= MAX_PATROL_TILES
+                        && Math.abs(row - startTileY) <= MAX_PATROL_TILES;
 
                 if (insidePatrol) {
-                    patrolMapHash[r][c] = mapHash[r][c];
+                    patrolMapHash[row][col] = mapHash[row][col];
                 } else {
-                    patrolMapHash[r][c] = 2; // Coi như tường cứng để Boss tự quay đầu
+                    patrolMapHash[row][col] = 2;
                 }
             }
         }
     }
-
-    // ================= LOAD IMAGE =================
 
     private Image loadImage(String fileName) {
         String path = IMAGE_PATH + fileName;
@@ -129,10 +109,9 @@ public class BossBot extends Mob {
         }
     }
 
-    // ================= DIRECTION =================
-
     private int getDirectionIndex() {
-        Direction dir = (randomMovement != null) ? randomMovement.getCurrentDirection() : currentDirection;
+        Direction dir = randomMovement != null
+                ? randomMovement.getCurrentDirection() : currentDirection;
         if (dir == null) return 0;
 
         return switch (dir) {
@@ -143,8 +122,6 @@ public class BossBot extends Mob {
         };
     }
 
-    // ================= MOVE ANIMATION =================
-
     private void updateMoveAnimation(boolean isMoving) {
         if (!isMoving) {
             animIndex = 0;
@@ -153,14 +130,11 @@ public class BossBot extends Mob {
         }
 
         animTimer++;
-
         if (animTimer >= MOVE_ANIM_DELAY) {
             animIndex = (animIndex + 1) % 4;
             animTimer = 0;
         }
     }
-
-    // ================= SUMMON ANIMATION =================
 
     private void updateSummonAnimation() {
         if (!isSummoning) return;
@@ -183,8 +157,6 @@ public class BossBot extends Mob {
         }
     }
 
-    // ================= UPDATE =================
-
     @Override
     public void update() {
         if (!survival) return;
@@ -205,14 +177,12 @@ public class BossBot extends Mob {
             }
         }
 
-        // Cập nhật map tuần tra (để nhận biết bom mới đặt hoặc gạch vừa bị phá)
         syncPatrolMap();
 
         double oldX = x;
         double oldY = y;
 
         randomMovement.update(x, y);
-
         x = randomMovement.getX();
         y = randomMovement.getY();
         currentDirection = randomMovement.getCurrentDirection();
@@ -220,8 +190,6 @@ public class BossBot extends Mob {
         boolean isMoving = Math.abs(x - oldX) > 0.001 || Math.abs(y - oldY) > 0.001;
         updateMoveAnimation(isMoving);
     }
-
-    // ================= START SUMMON =================
 
     private void startSummoning() {
         if (mapHash == null || mapHash.length == 0) return;
@@ -234,24 +202,17 @@ public class BossBot extends Mob {
         lastAttackTime = System.currentTimeMillis();
     }
 
-    // ================= DETECT PLAYER =================
-
     private boolean isPlayerInDetectionRange() {
-        if (mapHash == null || Mobs.MOBS == null) {
-            return false;
-        }
+        if (mapHash == null || Mobs.MOBS == null) return false;
 
         int bossTileX = (int) (x / TILE_SIZE);
         int bossTileY = (int) (y / TILE_SIZE);
 
         for (Mob mob : Mobs.MOBS) {
-            if (!(mob instanceof Player) || !mob.isSurvival()) {
-                continue;
-            }
+            if (!(mob instanceof Player) || !mob.isSurvival()) continue;
 
             int playerTileX = (int) (mob.getX() / TILE_SIZE);
             int playerTileY = (int) (mob.getY() / TILE_SIZE);
-
             int distanceX = Math.abs(bossTileX - playerTileX);
             int distanceY = Math.abs(bossTileY - playerTileY);
 
@@ -263,25 +224,17 @@ public class BossBot extends Mob {
         return false;
     }
 
-    // ================= SUMMON =================
-
     private void spawnMinions() {
         if (mapHash == null || mapHash.length == 0) return;
 
         Player[] activePlayers = Mobs.MOBS.stream()
-                .filter(m -> m instanceof Player && m.isSurvival())
-                .map(m -> (Player) m)
+                .filter(mob -> mob instanceof Player && mob.isSurvival())
+                .map(mob -> (Player) mob)
                 .toArray(Player[]::new);
 
         if (activePlayers.length == 0) return;
 
-        int[][] offsets = {
-                {1, 0},
-                {-1, 0},
-                {0, -1},
-                {0, 1}
-        };
-
+        int[][] offsets = {{1, 0}, {-1, 0}, {0, -1}, {0, 1}};
         int currentTileX = (int) (x / TILE_SIZE);
         int currentTileY = (int) (y / TILE_SIZE);
 
@@ -289,16 +242,12 @@ public class BossBot extends Mob {
             int spawnTileX = currentTileX + offsets[i][0];
             int spawnTileY = currentTileY + offsets[i][1];
 
-            if (spawnTileY < 0
-                    || spawnTileY >= mapHash.length
-                    || spawnTileX < 0
-                    || spawnTileX >= mapHash[spawnTileY].length) {
+            if (spawnTileY < 0 || spawnTileY >= mapHash.length
+                    || spawnTileX < 0 || spawnTileX >= mapHash[spawnTileY].length) {
                 continue;
             }
 
-            if (mapHash[spawnTileY][spawnTileX] != 0) {
-                continue;
-            }
+            if (mapHash[spawnTileY][spawnTileX] != 0) continue;
 
             double spawnX = spawnTileX * TILE_SIZE;
             double spawnY = spawnTileY * TILE_SIZE;
@@ -307,16 +256,14 @@ public class BossBot extends Mob {
 
             if (i < 2) {
                 minion = new KondoriaBot(
-                        spawnX, spawnY,
-                        TILE_SIZE, TILE_SIZE,
-                        this.getSpeed(), (int)(this.getHp()*0.25), 1, 1000,
+                        spawnX, spawnY, TILE_SIZE, TILE_SIZE,
+                        getSpeed(), (int) (getHp() * 0.25), 1, 1000,
                         activePlayers, mapHash
                 );
             } else {
                 minion = new DollBot(
-                        spawnX, spawnY,
-                        TILE_SIZE, TILE_SIZE,
-                        (int)(this.getSpeed()+1), (int)(this.getHp()*0.25), 1, 1000,
+                        spawnX, spawnY, TILE_SIZE, TILE_SIZE,
+                        getSpeed() + 1, (int) (getHp() * 0.25), 1, 1000,
                         activePlayers, mapHash
                 );
             }
@@ -326,27 +273,15 @@ public class BossBot extends Mob {
         }
     }
 
-    // ================= MOVE =================
-
-    @Override
-    public void move(Direction direction) {
-        if (isSummoning) return;
-        currentDirection = direction;
-    }
-
-    // ================= DRAW =================
-
     @Override
     public void draw(Graphics2D g2d) {
         if (!survival && !deading) return;
 
         Image currentImg;
-
         if (isSummoning) {
             currentImg = summonImgs[summonAnimIndex];
         } else {
-            int directionIndex = getDirectionIndex();
-            currentImg = moveImgs[directionIndex][animIndex];
+            currentImg = moveImgs[getDirectionIndex()][animIndex];
         }
 
         if (currentImg != null) {
@@ -354,14 +289,11 @@ public class BossBot extends Mob {
         } else {
             g2d.setColor(Color.MAGENTA);
             g2d.fillRect((int) x, (int) y, width, height);
-
             g2d.setColor(Color.YELLOW);
             g2d.drawRect((int) x, (int) y, width, height);
         }
 
         if (!survival) return;
-
-        // Vẽ thanh máu sử dụng hàm chung từ lớp Mob với chiều cao là 5
         drawHpBar(g2d, width, 5);
     }
 }
