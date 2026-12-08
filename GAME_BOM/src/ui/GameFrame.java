@@ -54,21 +54,32 @@ public class GameFrame extends JFrame {
         audioMenu.add(volumeItem);
         menuBar.add(audioMenu);
 
-        // Khung tên bài và nút điều khiển ở bên phải thanh trên cùng.
         JLabel musicLabel = new JLabel("Nhạc nền");
         musicLabel.setPreferredSize(new Dimension(205, 24));
 
         JButton toggleMusic = new JButton("Tạm dừng");
+        JButton nextMusic = new JButton("Bài tiếp");
+
         toggleMusic.addActionListener(event -> {
             SoundManager.setMusicPaused(!SoundManager.isMusicPaused());
 
-            // Trả điều khiển bàn phím về màn chơi sau khi bấm nút.
             GamePanel activeGame = findVisibleGamePanel();
             if (activeGame != null) {
                 activeGame.requestFocusInWindow();
             }
         });
 
+        nextMusic.addActionListener(event -> {
+            SoundManager.playNextTrack();
+
+            // Trả điều khiển bàn phím về màn chơi sau khi bấm.
+            GamePanel activeGame = findVisibleGamePanel();
+            if (activeGame != null) {
+                activeGame.requestFocusInWindow();
+            }
+        });
+
+        // Cập nhật tên bài và trạng thái nút khi nhạc thay đổi.
         Runnable refreshMusic = () -> {
             String title = SoundManager.getMusicTitle();
             boolean paused = SoundManager.isMusicPaused();
@@ -76,11 +87,12 @@ public class GameFrame extends JFrame {
 
             musicLabel.setText(title == null ? "Nhạc nền" : prefix + title);
             musicLabel.setToolTipText(title);
+
             toggleMusic.setText(paused ? "Phát tiếp" : "Tạm dừng");
             toggleMusic.setEnabled(title != null);
+            nextMusic.setEnabled(title != null && SoundManager.hasNextTrack());
         };
 
-        // Khi đổi bài hoặc đổi trạng thái phát, cập nhật lại khung nhạc.
         SoundManager.addMusicListener(event -> refreshMusic.run());
         refreshMusic.run();
 
@@ -90,6 +102,7 @@ public class GameFrame extends JFrame {
         );
         musicBar.add(musicLabel);
         musicBar.add(toggleMusic);
+        musicBar.add(nextMusic);
 
         menuBar.add(Box.createHorizontalGlue());
         menuBar.add(musicBar);

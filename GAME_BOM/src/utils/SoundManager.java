@@ -49,8 +49,9 @@ public final class SoundManager {
     private static volatile boolean musicPaused;
     private static volatile boolean fxStarted;
     private static volatile String musicTitle;
+    private static volatile Runnable nextMusicAction;
 
-    // Chỉ luồng JavaFX cập nhật player của bài nhạc nền.
+    // Chỉ luồng JavaFX truy cập player nhạc nền.
     private static MediaPlayer musicPlayer;
     private static String currentTrack;
 
@@ -71,6 +72,17 @@ public final class SoundManager {
 
     public static boolean isMusicPaused() {
         return musicPaused;
+    }
+
+    public static boolean hasNextTrack() {
+        return nextMusicAction != null;
+    }
+
+    public static void playNextTrack() {
+        Runnable next = nextMusicAction;
+        if (next != null) {
+            Platform.runLater(next);
+        }
     }
 
     public static void addMusicListener(PropertyChangeListener listener) {
@@ -121,7 +133,7 @@ public final class SoundManager {
         return Math.max(0, Math.min(100, volume));
     }
 
-    // Cửa sổ game dùng Swing, nên khởi tạo JavaFX một lần để phát nhạc.
+    // Game dùng Swing nên khởi tạo JavaFX riêng cho phần phát nhạc.
     private static synchronized void startJavaFx() {
         if (fxStarted) return;
 
@@ -133,7 +145,9 @@ public final class SoundManager {
         List<String> tracks = findAvailableTracks(paths);
 
         if (tracks.isEmpty()) {
-            if (fxStarted) Platform.runLater(SoundManager::closeMusic);
+            if (fxStarted) {
+                Platform.runLater(SoundManager::closeMusic);
+            }
             return;
         }
 
@@ -145,13 +159,15 @@ public final class SoundManager {
         }
     }
 
-    // Nếu thiếu một bài, các bài còn lại vẫn phát được.
+    // Bỏ qua bài thiếu tệp để các bài còn lại vẫn phát được.
     private static List<String> findAvailableTracks(List<String> paths) {
         List<String> tracks = new ArrayList<>();
 
         for (String path : paths) {
             if (SoundManager.class.getResource(path) != null) {
-                if (!tracks.contains(path)) tracks.add(path);
+                if (!tracks.contains(path)) {
+                    tracks.add(path);
+                }
             } else {
                 logError(path, new FileNotFoundException(path));
             }
@@ -164,6 +180,7 @@ public final class SoundManager {
         String path = tracks.get(index);
 
         if (musicPlayer != null && path.equals(currentTrack)) return;
+
         closeMusic();
 
         try {
@@ -174,13 +191,14 @@ public final class SoundManager {
             musicPlayer = player;
             currentTrack = path;
 
-            // Ưu tiên tiêu đề trong MP3. Nếu thiếu thì dùng tên tệp.
+            // Lấy tiêu đề trong MP3. Nếu thiếu thì dùng tên tệp.
             player.setOnReady(() -> {
                 if (musicPlayer != player) return;
 
                 Object title = media.getMetadata().get("title");
                 setMusicTitle(title instanceof String name && !name.isBlank()
-                        ? name : titleFromPath(path));
+                        ? name
+                        : titleFromPath(path));
             });
 
             player.setOnError(() -> {
@@ -193,13 +211,15 @@ public final class SoundManager {
             if (tracks.size() == 1) {
                 player.setCycleCount(MediaPlayer.INDEFINITE);
             } else {
-                // Hết bài cuối thì quay về bài đầu tiên.
-                player.setOnEndOfMedia(() -> {
+                // Hết bài hoặc bấm Bài tiếp đều chuyển theo cùng thứ tự.
+                nextMusicAction = () -> {
                     if (musicPlayer == player) {
                         int nextIndex = (index + 1) % tracks.size();
                         playTrack(tracks, nextIndex);
                     }
-                });
+                };
+
+                player.setOnEndOfMedia(nextMusicAction);
             }
 
             player.setVolume(musicVolume / 100.0);
@@ -213,6 +233,7 @@ public final class SoundManager {
     private static String titleFromPath(String path) {
         int start = path.lastIndexOf('/') + 1;
         int end = path.lastIndexOf('.');
+
         return path.substring(start, end > start ? end : path.length())
                 .replace('_', ' ');
     }
@@ -234,6 +255,8 @@ public final class SoundManager {
     }
 
     private static void closeMusic() {
+        nextMusicAction = null;
+
         if (musicPlayer != null) {
             MediaPlayer previous = musicPlayer;
             musicPlayer = null;
@@ -244,7 +267,7 @@ public final class SoundManager {
         setMusicTitle(null);
     }
 
-    // Tiếng bom, bước chân và các hiệu ứng WAV có Clip riêng.
+    // Hiệu ứng WAV phát bằng Clip riêng và tự đóng sau khi phát xong.
     public static void playSoundEffect(String path) {
         AUDIO_WORKER.execute(() -> {
             int volume = effectsVolume;
