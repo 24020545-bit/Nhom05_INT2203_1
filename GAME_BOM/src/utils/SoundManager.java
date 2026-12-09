@@ -23,6 +23,8 @@ public final class SoundManager {
     private static final String MENU_TRACK = "/audio/homestart.wav";
 
     private static final List<String> GAME_TRACKS = List.of(
+            "/audio/Hold up.mp3",
+            "/audio/Godzilla.mp3",
             "/audio/You Need To Calm Down.mp3",
             "/audio/Wildest Dreams.mp3",
             "/audio/Dưới tán thông.mp3",
