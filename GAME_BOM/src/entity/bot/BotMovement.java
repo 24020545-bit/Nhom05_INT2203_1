@@ -1,39 +1,23 @@
 package entity.bot;
 
 import entity.mob.Mob;
-import utils.BFS;
 import utils.Direction;
 import utils.RandomMovement;
 
-import java.util.List;
 import java.util.function.BiPredicate;
 
 final class BotMovement {
     private static final double EPSILON = 0.01;
 
     private final Mob bot;
-    private final int[][] grid;
     private final RandomMovement randomMovement;
 
     BotMovement(Mob bot, int[][] grid) {
         this.bot = bot;
-        this.grid = grid;
         randomMovement = new RandomMovement(
                 bot.getX(), bot.getY(), bot.getWidth(), bot.getHeight(),
                 bot.getSpeed(), grid
         );
-    }
-
-    // Tìm đường theo quy tắc đi qua ô của từng loại bot.
-    List<int[]> findPath(int col, int row, int targetCol, int targetRow,
-                         BiPredicate<Integer, Integer> canVisit) {
-        return BFS.findPath(grid, col, row, targetCol, targetRow, canVisit);
-    }
-
-    List<int[]> findNearest(int col, int row,
-                            BiPredicate<Integer, Integer> canVisit,
-                            BiPredicate<Integer, Integer> isGoal) {
-        return BFS.findNearest(grid, col, row, canVisit, isGoal);
     }
 
     boolean isRandomPositionValid(double x, double y) {
@@ -44,7 +28,7 @@ final class BotMovement {
         return randomMovement.getCurrentDirection();
     }
 
-    // Kiểm tra bước ngẫu nhiên trước khi cập nhật vị trí của bot.
+    // Kiểm tra bước ngẫu nhiên trước khi cập nhật vị trí bot.
     void moveRandomly(BiPredicate<Double, Double> canMove) {
         randomMovement.update(bot.getX(), bot.getY());
 
@@ -83,7 +67,7 @@ final class BotMovement {
 
         bot.setCurrentDirection(direction);
 
-        // Giữ nguyên tọa độ khi bị cản. Tick sau bot chọn lại bước theo vị trí người chơi.
+        // Khi bị cản, giữ nguyên vị trí để tick sau bot chọn lại đường.
         if (!canMove.test(nextX, nextY)) {
             return true;
         }

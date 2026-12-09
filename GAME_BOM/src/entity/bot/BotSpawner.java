@@ -8,11 +8,64 @@ public class BotSpawner {
     private static final int TILE_SIZE = 32;
     private static int[][] currentGrid;
 
+    public record Stats(int speed, int maxHp, int attackPower, long cooldown) {}
+
     public static void setGrid(int[][] grid) {
         if (grid == null) {
             throw new IllegalArgumentException("Grid cannot be null!");
         }
         currentGrid = grid;
+    }
+
+    // Tính chỉ số gốc theo loại bot, cửa ải và số người chơi.
+    public static Stats defaultStats(String type, int levelIndex, int numPlayers) {
+        int level = levelIndex - 1;
+        int bonus = numPlayers >= 2 ? 3 : 0;
+        double speedBonus = level * 0.25;
+        double cooldownRate = 1 - level * 0.05;
+        int damage = (int) (1 + speedBonus);
+
+        return switch (type) {
+            case "DollBot" -> new Stats(
+                    (int) Math.min(5, 2 + speedBonus),
+                    5 + level * 2 + bonus,
+                    damage,
+                    (long) Math.max(500, 1000 * cooldownRate)
+            );
+            case "KondoriaBot" -> new Stats(
+                    (int) Math.min(4, 1 + speedBonus),
+                    4 + level * 2 + bonus,
+                    damage,
+                    (long) Math.max(750, 1500 * cooldownRate)
+            );
+            case "BossBot" -> new Stats(
+                    (int) Math.min(4, 1 + speedBonus),
+                    20 + level * 3 + bonus,
+                    0,
+                    (long) Math.max(4000, 8000 * cooldownRate)
+            );
+            default -> throw new IllegalArgumentException("Loại bot không hợp lệ: " + type);
+        };
+    }
+
+    // Truyền tốc độ ngay khi tạo bot vì RandomMovement dùng chỉ số này.
+    public static Mob createBot(String type, double x, double y, Stats stats,
+                                Player[] players, int[][] grid) {
+        return switch (type) {
+            case "DollBot" -> new DollBot(
+                    x, y, TILE_SIZE, TILE_SIZE, stats.speed(), stats.maxHp(),
+                    stats.attackPower(), stats.cooldown(), players, grid
+            );
+            case "KondoriaBot" -> new KondoriaBot(
+                    x, y, TILE_SIZE, TILE_SIZE, stats.speed(), stats.maxHp(),
+                    stats.attackPower(), stats.cooldown(), players, grid
+            );
+            case "BossBot" -> new BossBot(
+                    x, y, TILE_SIZE, TILE_SIZE, stats.speed(), stats.maxHp(),
+                    stats.cooldown(), grid
+            );
+            default -> throw new IllegalArgumentException("Loại bot không hợp lệ: " + type);
+        };
     }
 
     public static void spawn(String type, int tileX, int tileY,
@@ -30,76 +83,19 @@ public class BotSpawner {
             throw new IllegalArgumentException("Invalid spawn position!");
         }
 
-        // Doll và Kondoria nhận danh sách người chơi để tự chọn mục tiêu.
-        Player[] allPlayers = Mobs.MOBS.stream()
-                .filter(mob -> mob instanceof Player && mob.isSurvival())
-                .map(mob -> (Player) mob)
-                .toArray(Player[]::new);
-
-        int playerBonus = numPlayers >= 2 ? 3 : 0;
-
-        double baseSpeed = 0;
-        double baseHp = 0;
-        double basePower = 0;
-        double baseCooldown = 0;
-
-        // Tính chỉ số của từng loại bot theo độ khó của màn.
-        switch (type) {
-            case "Doll":
-                baseSpeed = Math.min(5, 2 + (levelIndex - 1) * 0.25);
-                baseHp = 5 + (levelIndex - 1) * 2;
-                basePower = 1 + (levelIndex - 1) * 0.25;
-                baseCooldown = Math.max(500, 1000 * (1 - (levelIndex - 1) * 0.05));
-                break;
-
-            case "Kondoria":
-                baseSpeed = Math.min(4, 1 + (levelIndex - 1) * 0.25);
-                baseHp = 4 + (levelIndex - 1) * 2;
-                basePower = 1 + (levelIndex - 1) * 0.25;
-                baseCooldown = Math.max(750, 1500 * (1 - (levelIndex - 1) * 0.05));
-                break;
-
-            case "Boss":
-                baseSpeed = Math.min(4, 1 + (levelIndex - 1) * 0.25);
-                baseHp = 20 + (levelIndex - 1) * 3;
-                baseCooldown = Math.max(4000, 8000 * (1 - (levelIndex - 1) * 0.05));
-                break;
-
-            default:
-                return;
-        }
-
-        int finalHp = (int) baseHp + playerBonus;
-        int finalSpeed = (int) baseSpeed;
-        int finalPower = (int) basePower;
-        long finalCooldown = (int) baseCooldown;
-
-        double x = tileX * TILE_SIZE;
-        double y = tileY * TILE_SIZE;
-
-        Mob bot = switch (type) {
-            case "Doll" -> new DollBot(
-                    x, y, TILE_SIZE, TILE_SIZE,
-                    finalSpeed, finalHp, finalPower,
-                    finalCooldown, allPlayers, currentGrid
-            );
-
-            case "Kondoria" -> new KondoriaBot(
-                    x, y, TILE_SIZE, TILE_SIZE,
-                    finalSpeed, finalHp, finalPower,
-                    finalCooldown, allPlayers, currentGrid
-            );
-
-            case "Boss" -> new BossBot(
-                    x, y, TILE_SIZE, TILE_SIZE,
-                    finalSpeed, finalHp, finalCooldown, currentGrid
-            );
-
+        String botType = switch (type) {
+            case "Doll", "Kondoria", "Boss" -> type + "Bot";
             default -> null;
         };
+        if (botType == null) return;
 
-        if (bot != null) {
-            Mobs.add(bot);
-        }
+        Player[] allPlayers = Mobs.MOBS.stream()
+                .filter(Player.class::isInstance)
+                .map(Player.class::cast)
+                .toArray(Player[]::new);
+
+        Stats stats = defaultStats(botType, levelIndex, numPlayers);
+        Mobs.add(createBot(botType, tileX * TILE_SIZE, tileY * TILE_SIZE,
+                stats, allPlayers, currentGrid));
     }
 }

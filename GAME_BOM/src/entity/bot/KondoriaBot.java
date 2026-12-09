@@ -4,6 +4,7 @@ import bomb.Bomb;
 import entity.Player;
 import entity.mob.Mob;
 import utils.Direction;
+import utils.BFS;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -20,7 +21,6 @@ public class KondoriaBot extends Mob {
     private final int[][] mapHash;
     private final BotMovement movement;
 
-    private Player currentTarget;
     private int targetCol = -1;
     private int targetRow = -1;
     private boolean moving;
@@ -128,17 +128,21 @@ public class KondoriaBot extends Mob {
         }
 
         attackPlayer();
-        findClosestTarget();
 
-        // Nếu bước hiện tại bị bom chắn, vẫn thử lại bước đó ở tick sau.
+        // Hoàn thành bước hiện tại trước khi gọi BFS lấy đường mới.
         if (moving) {
             moveToTargetCell();
             updateAnimation();
             return;
         }
 
-        if (currentTarget != null) {
-            chasePlayer();
+        List<int[]> path = BFS.findPathToPlayer(
+                mapHash, getCurrentCol(), getCurrentRow(),
+                players, TILE_SIZE, CHASE_RADIUS, true
+        );
+
+        if (!path.isEmpty()) {
+            followPath(path);
         } else if (!canMoveOnFloor(x, y)) {
             escapeToFloor();
         } else {
@@ -147,6 +151,21 @@ public class KondoriaBot extends Mob {
 
         updateAnimation();
         clampToBounds();
+    }
+
+    // Lấy đường ra sàn từ BFS rồi bước theo kết quả.
+    private void escapeToFloor() {
+        List<int[]> path = BFS.findPathToFloor(
+                mapHash, getCurrentCol(), getCurrentRow(),
+                (col, row) -> canMoveOnFloor(getCellX(col), getCellY(row))
+        );
+
+        if (path.isEmpty()) return;
+
+        // Đường chỉ có một ô nghĩa là bot cần căn lại vào ô hiện tại.
+        int[] next = path.get(path.size() == 1 ? 0 : 1);
+        setTargetCell(next[0], next[1]);
+        moveToTargetCell();
     }
 
     private void updateAnimation() {
@@ -173,58 +192,7 @@ public class KondoriaBot extends Mob {
         }
     }
 
-    private void findClosestTarget() {
-        currentTarget = null;
-        if (players == null) return;
 
-        int botCol = getCurrentCol();
-        int botRow = getCurrentRow();
-        double minDistance = Double.MAX_VALUE;
-
-        for (Player player : players) {
-            if (player == null || !player.isSurvival()) continue;
-
-            int playerCol = (int) ((player.getX() + player.getWidth() / 2.0) / TILE_SIZE);
-            int playerRow = (int) ((player.getY() + player.getHeight() / 2.0) / TILE_SIZE);
-            int dx = playerCol - botCol;
-            int dy = playerRow - botRow;
-
-            if (Math.abs(dx) <= CHASE_RADIUS && Math.abs(dy) <= CHASE_RADIUS) {
-                double distance = dx * dx + dy * dy;
-
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    currentTarget = player;
-                }
-            }
-        }
-    }
-
-    private boolean insideMap(int col, int row) {
-        return col >= 1 && row >= 1
-                && col < mapHash[0].length - 1
-                && row < mapHash.length - 1;
-    }
-
-    private void chasePlayer() {
-        if (currentTarget == null || !isValidMap()) return;
-        followPath(findPathToPlayer());
-    }
-
-    // Khi đuổi, Kondoria tìm đường xuyên tường trong lòng bản đồ.
-    // Bom được kiểm tra lúc bước thật để bot đứng chờ thay vì tìm đường vòng.
-    private List<int[]> findPathToPlayer() {
-        int endCol = (int) ((currentTarget.getX()
-                + currentTarget.getWidth() / 2.0) / TILE_SIZE);
-        int endRow = (int) ((currentTarget.getY()
-                + currentTarget.getHeight() / 2.0) / TILE_SIZE);
-
-        if (!insideMap(endCol, endRow)) return List.of();
-
-        return movement.findPath(
-                getCurrentCol(), getCurrentRow(), endCol, endRow, this::insideMap
-        );
-    }
 
     private void randomMove() {
         movement.moveRandomly(this::canMoveOnFloor);
@@ -298,27 +266,7 @@ public class KondoriaBot extends Mob {
                 && mapHash[0] != null && mapHash[0].length > 0;
     }
 
-    // Khi mất mục tiêu mà đang ở trong tường, tìm ô sàn gần nhất.
-    private void escapeToFloor() {
-        if (!isValidMap()) return;
 
-        List<int[]> path = movement.findNearest(
-                getCurrentCol(), getCurrentRow(),
-                (col, row) -> insideMap(col, row) && !isBombAtCell(col, row),
-                (col, row) -> insideMap(col, row)
-                        && isWalkableFloorValue(mapHash[row][col])
-                        && !isBombAtCell(col, row)
-                        && canMoveOnFloor(getCellX(col), getCellY(row))
-        );
-
-        if (path.size() == 1) {
-            int[] cell = path.get(0);
-            setTargetCell(cell[0], cell[1]);
-            moveToTargetCell();
-        } else {
-            followPath(path);
-        }
-    }
 
     private void clampToBounds() {
         if (!isValidMap()) return;

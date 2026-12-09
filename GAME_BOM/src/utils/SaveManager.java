@@ -41,51 +41,59 @@ public class SaveManager {
     }
 
     // LƯU TRẠNG THÁI CHI TIẾT: HỖ TRỢ LƯU NHIỀU PLAYER ĐỒNG THỜI
-    public static void saveGameProgress(int currentLevel, java.util.List<Player> players, int[][] grid) {
+    public static void saveGameProgress(int currentLevel,
+                                        java.util.List<Player> players,
+                                        int[][] grid) {
         Properties props = new Properties();
         props.setProperty("unlockedLevel", String.valueOf(unlockedLevel));
         props.setProperty("currentLevel", String.valueOf(currentLevel));
         props.setProperty("playerCount", String.valueOf(players.size()));
 
-        // 1. Lưu thông số của từng Player
+        // Lưu cả người đang chờ hồi sinh và các chỉ số đã nâng cấp.
         for (int i = 0; i < players.size(); i++) {
-            Player p = players.get(i);
-            props.setProperty("player_" + i + "_x", String.valueOf(p.getX()));
-            props.setProperty("player_" + i + "_y", String.valueOf(p.getY()));
-            props.setProperty("player_" + i + "_hp", String.valueOf(p.getHp()));
-            props.setProperty("player_" + i + "_power", String.valueOf(p.getPower()));
-            props.setProperty("player_" + i + "_speed", String.valueOf(p.getSpeed()));
+            Player player = players.get(i);
+            String key = "player_" + i + "_";
+
+            props.setProperty(key + "x", String.valueOf(player.getX()));
+            props.setProperty(key + "y", String.valueOf(player.getY()));
+            props.setProperty(key + "hp", String.valueOf(player.getHp()));
+            props.setProperty(key + "power", String.valueOf(player.getPower()));
+            props.setProperty(key + "speed", String.valueOf(player.getSpeed()));
+            props.setProperty(key + "attackPower", String.valueOf(player.getAttackPower()));
+            props.setProperty(key + "bombLimit", String.valueOf(player.getBombLimit()));
         }
 
-        // 2. Lưu trạng thái bản đồ
+        // Lưu lưới bản đồ theo từng hàng.
         StringBuilder gridStr = new StringBuilder();
         for (int y = 0; y < grid.length; y++) {
             for (int x = 0; x < grid[y].length; x++) {
+                if (gridStr.length() > 0) gridStr.append(',');
                 gridStr.append(grid[y][x]);
-                if (!(y == grid.length - 1 && x == grid[y].length - 1)) {
-                    gridStr.append(",");
-                }
             }
         }
         props.setProperty("mapGrid", gridStr.toString());
 
-        // 3. Lưu danh sách Bot còn sống
+        // Lưu riêng máu hiện tại và máu tối đa của từng bot.
         int botCount = 0;
         for (Mob mob : Mobs.MOBS) {
-            if (!(mob instanceof Player) && mob.isSurvival()) {
-                String className = mob.getClass().getName();
-                props.setProperty("bot_" + botCount + "_type", className);
-                props.setProperty("bot_" + botCount + "_x", String.valueOf(mob.getX()));
-                props.setProperty("bot_" + botCount + "_y", String.valueOf(mob.getY()));
-                props.setProperty("bot_" + botCount + "_hp", String.valueOf(mob.getHp()));
-                botCount++;
-            }
+            if (mob instanceof Player || !mob.isSurvival()) continue;
+
+            String key = "bot_" + botCount + "_";
+            props.setProperty(key + "type", mob.getClass().getName());
+            props.setProperty(key + "x", String.valueOf(mob.getX()));
+            props.setProperty(key + "y", String.valueOf(mob.getY()));
+            props.setProperty(key + "hp", String.valueOf(mob.getHp()));
+            props.setProperty(key + "maxHp", String.valueOf(mob.getMaxHp()));
+            props.setProperty(key + "speed", String.valueOf(mob.getSpeed()));
+            props.setProperty(key + "attackPower", String.valueOf(mob.getAttackPower()));
+            props.setProperty(key + "cooldown", String.valueOf(mob.getAttackCooldown()));
+            botCount++;
         }
         props.setProperty("botCount", String.valueOf(botCount));
 
         try (OutputStream output = new FileOutputStream(SAVE_FILE)) {
             props.store(output, "Bomberman In-Game Full State Save");
-            System.out.println("Đã lưu toàn bộ trạng thái màn chơi (Map + Bot + Players)!");
+            System.out.println("Đã lưu tiến trình màn chơi!");
         } catch (IOException e) {
             System.err.println("Lỗi khi lưu game dở: " + e.getMessage());
         }

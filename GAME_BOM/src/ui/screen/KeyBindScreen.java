@@ -132,7 +132,6 @@ public class KeyBindScreen extends JPanel {
             case LEFT -> "Trái";
             case RIGHT -> "Phải";
             case BOMB -> "Đặt bom";
-            case REVIVE -> "Hồi sinh đồng đội";
         };
     }
 }

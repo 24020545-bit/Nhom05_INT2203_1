@@ -12,18 +12,17 @@ import java.util.Set;
 
 public final class KeyBindings {
     public enum Action {
-        UP, DOWN, LEFT, RIGHT, BOMB, REVIVE
+        UP, DOWN, LEFT, RIGHT, BOMB
     }
 
     private static final Path FILE = Path.of("controls.properties");
 
     private static final int[][] DEFAULTS = {
             {KeyEvent.VK_W, KeyEvent.VK_S, KeyEvent.VK_A, KeyEvent.VK_D,
-                    KeyEvent.VK_SPACE, KeyEvent.VK_E},
+                    KeyEvent.VK_SPACE},
             {KeyEvent.VK_UP, KeyEvent.VK_DOWN, KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT,
-                    KeyEvent.VK_ENTER, KeyEvent.VK_P}
+                    KeyEvent.VK_ENTER}
     };
-
     private final int[][] keys = {DEFAULTS[0].clone(), DEFAULTS[1].clone()};
 
     public int getKey(int player, Action action) {

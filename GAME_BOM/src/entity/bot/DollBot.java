@@ -1,6 +1,6 @@
 package entity.bot;
 
-import bomb.Bomb;
+import utils.BFS;
 import entity.Player;
 import entity.mob.Mob;
 import utils.Direction;
@@ -104,18 +104,15 @@ public class DollBot extends Mob {
         }
     }
 
-    // Chọn ô tiếp theo trên đường BFS, hoặc căn lại vị trí vào lưới trước.
+    // Lấy đường từ BFS, căn vào lưới rồi bước tới ô tiếp theo.
     private boolean chasePlayer() {
-        if (players == null || mapHash == null
-                || mapHash.length == 0 || mapHash[0].length == 0) {
-            return false;
-        }
-
         int startCol = getCurrentCol();
         int startRow = getCurrentRow();
-        if (!insideMap(startCol, startRow)) return false;
 
-        List<int[]> path = findPathToPlayer(startCol, startRow);
+        List<int[]> path = BFS.findPathToPlayer(
+                mapHash, startCol, startRow, players, TILE_SIZE, CHASE_RADIUS, false
+        );
+
         if (path.isEmpty()) return false;
         if (path.size() == 1) return true;
 
@@ -138,34 +135,6 @@ public class DollBot extends Mob {
         return true;
     }
 
-    // Chọn đường BFS ngắn nhất trong các người chơi còn sống và trong tầm.
-    private List<int[]> findPathToPlayer(int startCol, int startRow) {
-        List<int[]> bestPath = List.of();
-
-        for (Player player : players) {
-            if (player == null || !player.isSurvival()) continue;
-
-            int endCol = (int) ((player.getX() + player.getWidth() / 2.0) / TILE_SIZE);
-            int endRow = (int) ((player.getY() + player.getHeight() / 2.0) / TILE_SIZE);
-
-            if (!insideMap(endCol, endRow)
-                    || Math.abs(endCol - startCol) > CHASE_RADIUS
-                    || Math.abs(endRow - startRow) > CHASE_RADIUS) {
-                continue;
-            }
-
-            List<int[]> path = movement.findPath(
-                    startCol, startRow, endCol, endRow, this::canVisit
-            );
-
-            if (!path.isEmpty() && (bestPath.isEmpty() || path.size() < bestPath.size())) {
-                bestPath = path;
-            }
-        }
-
-        return bestPath;
-    }
-
     private void moveToTargetCell() {
         moving = !movement.stepToward(
                 targetCol * TILE_SIZE, targetRow * TILE_SIZE,
@@ -173,20 +142,6 @@ public class DollBot extends Mob {
         );
     }
 
-    // BFS xét địa hình cố định. Bom vẫn chặn bước di chuyển thật.
-    private boolean canVisit(int col, int row) {
-        if (!insideMap(col, row)) return false;
-
-        int tile = mapHash[row][col];
-        return tile == Bomb.TILE_EMPTY
-                || tile == Bomb.TILE_BOMB_PLAYER_ON
-                || tile == Bomb.TILE_BOMB_SOLID;
-    }
-
-    private boolean insideMap(int col, int row) {
-        return row >= 1 && row < mapHash.length - 1
-                && col >= 1 && col < mapHash[0].length - 1;
-    }
 
     private int getCurrentCol() {
         return (int) ((x + width / 2.0) / TILE_SIZE);
