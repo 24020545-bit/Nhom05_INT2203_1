@@ -87,42 +87,22 @@ public class GameMap {
     }
 
     private void loadMapImages() {
-        try {
-            var w0 = getClass().getResource(
-                    "/EnvironmentImgae/wall0.png");
+        String path = "/EnvironmentImage/";
 
-            if (w0 == null)
-                w0 = getClass().getResource(
-                        "/EnvironmentImage/wall0.png");
+        wall0Img = loadImage(path + "wall0.png");
+        wall1Img = loadImage(path + "wall1.png");
+        wall2Img = loadImage(path + "wall2.png");
+    }
 
-            var w1 = getClass().getResource(
-                    "/EnvironmentImgae/wall1.png");
+    private Image loadImage(String path) {
+        var url = getClass().getResource(path);
 
-            if (w1 == null)
-                w1 = getClass().getResource(
-                        "/EnvironmentImage/wall1.png");
-
-            var w2 = getClass().getResource(
-                    "/EnvironmentImgae/wall2.png");
-
-            if (w2 == null)
-                w2 = getClass().getResource(
-                        "/EnvironmentImage/wall2.png");
-
-            wall0Img = (w0 != null)
-                    ? new ImageIcon(w0).getImage() : null;
-
-            wall1Img = (w1 != null)
-                    ? new ImageIcon(w1).getImage() : null;
-
-            wall2Img = (w2 != null)
-                    ? new ImageIcon(w2).getImage() : null;
-
-        } catch (Exception e) {
-            System.err.println(
-                    "Lỗi khi tải ảnh môi trường bản đồ: "
-                            + e.getMessage());
+        if (url == null) {
+            System.err.println("Không tìm thấy ảnh: " + path);
+            return null;
         }
+
+        return new ImageIcon(url).getImage();
     }
 
     private void loadMapsFromFile() {
