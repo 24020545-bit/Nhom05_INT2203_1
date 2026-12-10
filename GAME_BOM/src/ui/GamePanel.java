@@ -30,6 +30,7 @@ public class GamePanel extends JPanel {
     private static final int TILE_SIZE = 32;
     private static final int HUD_HEIGHT = 75;
     private static final long REVIVE_DELAY_NANOS = 5_000_000_000L;
+    private static final int REVIVE_PROXIMITY_PX = TILE_SIZE + 8;
 
     private long reviveAtNanos;
     private final GameFrame parentFrame;
@@ -102,7 +103,6 @@ public class GamePanel extends JPanel {
     private int savedInt(Properties save, String key, int defaultValue) {
         return Integer.parseInt(save.getProperty(key, String.valueOf(defaultValue)));
     }
-
 
     public GamePanel(GameFrame parentFrame, int levelIndex,
                      int playerCount, Properties saveProps) {
@@ -206,6 +206,7 @@ public class GamePanel extends JPanel {
 
         gameTimer.start();
     }
+
     // Tạm dừng vòng lặp trận và bộ đếm hồi sinh khi chỉnh âm lượng.
     void withPausedGame(Runnable action) {
         boolean wasRunning = gameTimer.isRunning();
@@ -227,6 +228,7 @@ public class GamePanel extends JPanel {
             requestFocusInWindow();
         }
     }
+
     public void adjustWindowSize() {
         if (gameMap == null) return;
 
@@ -290,10 +292,20 @@ public class GamePanel extends JPanel {
         }
     }
 
-    // Chỉ đếm khi đúng một trong hai người chơi còn sống.
+    // Chỉ đếm ngược hồi sinh khi đồng đội còn sống đứng đủ gần xác; rời đi sẽ đếm lại từ đầu.
     private void updateAutoRevive() {
         if (players.size() != 2
                 || players.get(0).isSurvival() == players.get(1).isSurvival()) {
+            reviveAtNanos = 0;
+            return;
+        }
+
+        Player first = players.get(0);
+        Player second = players.get(1);
+        Player survivor = first.isSurvival() ? first : second;
+        Player fallen = first.isSurvival() ? second : first;
+
+        if (!survivor.isNearCorpse(fallen, REVIVE_PROXIMITY_PX)) {
             reviveAtNanos = 0;
             return;
         }
@@ -307,12 +319,7 @@ public class GamePanel extends JPanel {
 
         if (now - reviveAtNanos < 0) return;
 
-        Player first = players.get(0);
-        Player second = players.get(1);
-        Player survivor = first.isSurvival() ? first : second;
-        Player fallen = first.isSurvival() ? second : first;
-
-        // Ưu tiên ô đã ngã. Nếu bị chặn, thử hồi sinh ở ô của đồng đội.
+        // Ưu tiên hồi sinh ngay tại vị trí xác; nếu bị kẹt thì thử ô của đồng đội.
         if (reviveOnTile(fallen, fallen) || reviveOnTile(fallen, survivor)) {
             if (!Mobs.MOBS.contains(fallen)) Mobs.add(fallen);
             reviveAtNanos = 0;
@@ -321,6 +328,10 @@ public class GamePanel extends JPanel {
 
     // Căn người chơi vào ô lưới rồi dùng kiểm tra tường và bom có sẵn trong Player.
     private boolean reviveOnTile(Player fallen, Player reference) {
+        if (reference == fallen && fallen.revive()) {
+            return true;
+        }
+
         double oldX = fallen.getX();
         double oldY = fallen.getY();
 
@@ -436,7 +447,7 @@ public class GamePanel extends JPanel {
         for (int i = Mobs.MOBS.size() - 1; i >= 0; i--) {
             Mob mob = Mobs.MOBS.get(i);
 
-            if (!mob.isSurvival()) {
+            if (!mob.isSurvival() && !(mob instanceof Player)) {
                 SoundManager.playSoundEffect("/audio/dead1.wav");
                 Mobs.MOBS.remove(i);
             }
@@ -450,6 +461,7 @@ public class GamePanel extends JPanel {
                 activeBombs.remove(i);
             }
         }
+
         updateAutoRevive();
         boolean anyPlayerAlive = players.stream().anyMatch(Player::isSurvival);
 
@@ -527,12 +539,20 @@ public class GamePanel extends JPanel {
 
             yText += 15;
         }
-        if (players.size() == 2) {
-            g2d.drawString("Tự hồi sinh sau 5 giây nếu đồng đội còn sống",
-                    10, yText + 15);
-        }
-        g2d.drawString("Cửa ải: " + currentLevel + " [ESC để lưu & thoát]", 10, yText);
 
+        if (players.size() == 2) {
+            String reviveMsg = "Đứng gần xác đồng đội 5s để hồi sinh (rời đi sẽ đếm lại)";
+            if (reviveAtNanos != 0) {
+                long remainingNanos = Math.max(0L, reviveAtNanos - System.nanoTime());
+                double remainingSec = remainingNanos / 1_000_000_000.0;
+                reviveMsg = String.format("Đang hồi sinh đồng đội: %.1fs...", remainingSec);
+            }
+            g2d.setColor(reviveAtNanos != 0 ? Color.YELLOW : Color.WHITE);
+            g2d.drawString(reviveMsg, 10, yText + 15);
+            g2d.setColor(Color.WHITE);
+        }
+
+        g2d.drawString("Cửa ải: " + currentLevel + " [ESC để lưu & thoát]", 10, yText);
 
         g2d.translate(0, HUD_HEIGHT);
         gameMap.draw(g2d);
@@ -547,6 +567,12 @@ public class GamePanel extends JPanel {
 
         for (Mob mob : Mobs.MOBS) {
             mob.draw(g2d);
+        }
+
+        if (players.size() == 2 && reviveAtNanos != 0L) {
+            for (Player p : players) {
+                p.drawReviveCountdown(g2d, reviveAtNanos, REVIVE_DELAY_NANOS);
+            }
         }
 
         g2d.translate(0, -HUD_HEIGHT);

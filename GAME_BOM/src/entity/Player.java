@@ -28,7 +28,7 @@ public class Player extends Mob {
     private final Image[] upImgs = new Image[4];
     private final Image[] leftImgs = new Image[4];
     private final Image[] rightImgs = new Image[4];
-    private final Image[] deads = new Image[3];
+    private final Image[] dead = new Image[3];
 
     private int animIndex;
     private int animTimer;
@@ -56,7 +56,7 @@ public class Player extends Mob {
         }
 
         for (int i = 0; i < 3; i++) {
-            deads[i] = loadImage(basePath + "dead" + (i + 1) + ".png");
+            dead[i] = loadImage(basePath + "dead" + (i + 1) + ".png");
         }
     }
 
@@ -72,7 +72,7 @@ public class Player extends Mob {
     @Override
     public void draw(Graphics2D g2d) {
         if (!survival) {
-            Image deadImg = deads[Math.min(animIndex, deads.length - 1)];
+            Image deadImg = dead[Math.min(animIndex, dead.length - 1)];
             if (deadImg != null) {
                 g2d.drawImage(deadImg, (int) x, (int) y, width, height, null);
             }
@@ -97,6 +97,30 @@ public class Player extends Mob {
         g2d.setColor(Color.YELLOW);
         g2d.drawString(playerName, (int) x - 2, (int) y - 12);
         drawHpBar(g2d, width, 4);
+    }
+
+    // Vẽ đồng hồ đếm ngược hồi sinh ngay phía trên đầu khi người chơi đang nằm xuống.
+    public void drawReviveCountdown(Graphics2D g2d, long reviveAtNanos, long reviveDurationNanos) {
+        if (survival || reviveAtNanos == 0L || reviveDurationNanos <= 0L) return;
+
+        long remainingNanos = Math.max(0L, reviveAtNanos - System.nanoTime());
+        double progress = Math.min(1.0, 1.0 - (double) remainingNanos / reviveDurationNanos);
+        double remainingSec = remainingNanos / 1_000_000_000.0;
+
+        int barW = 28;
+        int barH = 5;
+        int barX = (int) x + (width - barW) / 2;
+        int barY = Math.max(14, (int) y - 10);
+
+        g2d.setColor(Color.DARK_GRAY);
+        g2d.fillRect(barX, barY, barW, barH);
+
+        g2d.setColor(Color.GREEN);
+        g2d.fillRect(barX, barY, (int) (barW * progress), barH);
+
+        g2d.setColor(Color.YELLOW);
+        g2d.setFont(new Font("Arial", Font.BOLD, 11));
+        g2d.drawString(String.format("%.1fs", remainingSec), barX, barY - 2);
     }
 
     // GamePanel đổi mã phím thành hướng trước khi gọi Player.
@@ -144,6 +168,21 @@ public class Player extends Mob {
         deading = false;
         clearMovement();
         return true;
+    }
+
+    // Kiểm tra xem có đứng cạnh xác player khác không
+    public boolean isNearCorpse(Player fallen, int proximityPx) {
+        if (fallen == null || !this.survival || fallen.survival) return false;
+
+        double myCenterX = this.x + this.width / 2.0;
+        double myCenterY = this.y + this.height / 2.0;
+        double fallenCenterX = fallen.x + fallen.width / 2.0;
+        double fallenCenterY = fallen.y + fallen.height / 2.0;
+
+        double dx = Math.abs(myCenterX - fallenCenterX);
+        double dy = Math.abs(myCenterY - fallenCenterY);
+
+        return dx <= proximityPx && dy <= proximityPx;
     }
 
     // Kiểm tra các ô chạm vào hộp va chạm ở vị trí tiếp theo.
