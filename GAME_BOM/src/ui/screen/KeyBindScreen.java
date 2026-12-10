@@ -163,7 +163,7 @@ public class KeyBindScreen extends JPanel {
         JLabel message = new JLabel("Nhấn phím mới cho P" + player
                 + " – " + label(action) + " (Esc để hủy)");
         message.setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
-        dialog.add(mesgisage);
+        dialog.add(message);
         dialog.pack();
         dialog.setLocationRelativeTo(this);
 
