@@ -11,6 +11,7 @@ public abstract class Mob {
     protected double y;
     protected int width;
     protected int height;
+    protected int CHASE_RADIUS;
 
     protected boolean survival;
     protected boolean deading;
@@ -152,13 +153,6 @@ public abstract class Mob {
         return survival;
     }
 
-    public void setSurvival(boolean survival) {
-        this.survival = survival;
-        if (survival && hp <= 0) {
-            hp = 1;
-        }
-    }
-
     public int getSpeed() {
         return speed;
     }
@@ -183,10 +177,6 @@ public abstract class Mob {
         this.bombLimit = bombLimit;
     }
 
-    public Direction getCurrentDirection() {
-        return currentDirection;
-    }
-
     public void setCurrentDirection(Direction currentDirection) {
         this.currentDirection = currentDirection;
     }
@@ -195,15 +185,7 @@ public abstract class Mob {
         return attackCooldown;
     }
 
-    public void setAttackCooldown(long attackCooldown) {
-        this.attackCooldown = attackCooldown;
-    }
-
-    public long getLastAttackTime() {
-        return lastAttackTime;
-    }
-
-    public void setLastAttackTime(long lastAttackTime) {
-        this.lastAttackTime = lastAttackTime;
+    public void setCHASE_RADIUS(int a){
+        this.CHASE_RADIUS=a;
     }
 }

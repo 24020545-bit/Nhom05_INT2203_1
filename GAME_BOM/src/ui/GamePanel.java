@@ -2,10 +2,7 @@ package ui;
 
 import bomb.Bomb;
 import entity.Player;
-import entity.bot.BossBot;
 import entity.bot.BotSpawner;
-import entity.bot.DollBot;
-import entity.bot.KondoriaBot;
 import entity.mob.Mob;
 import entity.mob.Mobs;
 import item.Item;
@@ -110,9 +107,7 @@ public class GamePanel extends JPanel {
     public GamePanel(GameFrame parentFrame, int levelIndex,
                      int playerCount, Properties saveProps) {
         this.parentFrame = parentFrame;
-        this.keyBindings = parentFrame != null
-                ? parentFrame.getKeyBindings()
-                : new KeyBindings();
+        this.keyBindings = parentFrame != null ? parentFrame.getKeyBindings() : new KeyBindings();
         this.currentLevel = levelIndex;
         this.playerCount = Math.clamp(playerCount, 1, 2);
 
@@ -204,7 +199,7 @@ public class GamePanel extends JPanel {
             }
         });
 
-        gameTimer = new Timer(16, e -> {
+        gameTimer = new Timer(20, e -> {
             updateGame();
             repaint();
         });
@@ -244,9 +239,13 @@ public class GamePanel extends JPanel {
         setSize(dim);
 
         if (parentFrame != null) {
-            parentFrame.getContentPane().setPreferredSize(dim);
-            parentFrame.pack();
-            parentFrame.setLocationRelativeTo(null);
+            int state = parentFrame.getExtendedState();
+            // Chỉ thu gọn và căn giữa cửa sổ nếu người dùng KHÔNG phóng to toàn màn hình
+            if ((state & Frame.MAXIMIZED_BOTH) == 0) {
+                parentFrame.getContentPane().setPreferredSize(dim);
+                parentFrame.pack();
+                parentFrame.setLocationRelativeTo(null);
+            }
         }
     }
 
@@ -498,6 +497,15 @@ public class GamePanel extends JPanel {
                 RenderingHints.KEY_TEXT_ANTIALIASING,
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON
         );
+
+        int mapWidthPixel = gameMap.getWidth() * TILE_SIZE;
+        int mapHeightPixel = gameMap.getHeight() * TILE_SIZE;
+        int totalContentHeight = mapHeightPixel + HUD_HEIGHT;
+
+        // Căn giữa toàn bộ khối (HUD + map) theo kích thước thực tế của GamePanel
+        int offsetX = Math.max(0, (getWidth() - mapWidthPixel) / 2);
+        int offsetY = Math.max(0, (getHeight() - totalContentHeight) / 2);
+        g2d.translate(offsetX, offsetY);
 
         // Vẽ HUD ở trên cùng, rồi dịch gốc tọa độ xuống vùng bản đồ.
         g2d.setColor(Color.WHITE);

@@ -257,15 +257,17 @@ public class BossBot extends Mob {
             if (i < 2) {
                 minion = new KondoriaBot(
                         spawnX, spawnY, TILE_SIZE, TILE_SIZE,
-                        getSpeed(), (int) (getHp() * 0.25), 1, 1000,
+                        getSpeed(), 2, 1, 1000,
                         activePlayers, mapHash
                 );
+                minion.setCHASE_RADIUS(10);
             } else {
                 minion = new DollBot(
                         spawnX, spawnY, TILE_SIZE, TILE_SIZE,
-                        getSpeed() + 1, (int) (getHp() * 0.25), 1, 1000,
+                        getSpeed() + 1, 1, 1, 1000,
                         activePlayers, mapHash
                 );
+                minion.setCHASE_RADIUS(10);
             }
 
             summonedMinions.add(minion);

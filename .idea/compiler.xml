@@ -6,7 +6,7 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
-        <module name="Nhom05_INT2203_1" />
+        <module name="nhom05-int2203-1" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel>

@@ -14,7 +14,6 @@ import javax.swing.ImageIcon;
 
 public class KondoriaBot extends Mob {
     private static final int TILE_SIZE = 32;
-    private static final int CHASE_RADIUS = 4;
     private static final double EPSILON = 0.01;
 
     private final Player[] players;
@@ -41,6 +40,7 @@ public class KondoriaBot extends Mob {
         this.movement = new BotMovement(this, mapHash);
         this.attackCooldown = attackCooldown;
         this.currentDirection = Direction.LEFT;
+        this.CHASE_RADIUS=5;
 
         loadImages();
     }

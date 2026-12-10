@@ -13,7 +13,6 @@ import javax.swing.ImageIcon;
 
 public class DollBot extends Mob {
     private static final int TILE_SIZE = 32;
-    private static final int CHASE_RADIUS = 7;
     private static final double EPSILON = 0.01;
 
     private final Player[] players;
@@ -34,21 +33,13 @@ public class DollBot extends Mob {
                    int speed, int hp, int attackPower,
                    long attackCooldown, Player[] players, int[][] mapHash) {
         super(x, y, width, height, speed, 0, 0, hp, attackPower);
-
         this.players = players;
         this.mapHash = mapHash;
         this.attackCooldown = attackCooldown;
         this.movement = new BotMovement(this, mapHash);
         this.currentDirection = movement.getRandomDirection();
-
+        this.CHASE_RADIUS=7;
         loadImages();
-    }
-
-    public DollBot(double x, double y, int width, int height,
-                   int speed, int hp, int attackPower,
-                   long attackCooldown, Player targetPlayer, int[][] mapHash) {
-        this(x, y, width, height, speed, hp, attackPower, attackCooldown,
-                targetPlayer != null ? new Player[]{targetPlayer} : null, mapHash);
     }
 
     // Tải ảnh theo hướng di chuyển và các khung hình khi chết.

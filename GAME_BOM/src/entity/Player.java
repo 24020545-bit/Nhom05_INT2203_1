@@ -35,22 +35,13 @@ public class Player extends Mob {
     private String playerName = "Player";
 
     public Player(double startX, double startY, int[][] mapHash) {
-        super(startX, startY, PLAYER_WIDTH, PLAYER_HEIGHT, 3, 1, 2, 20, 1);
+        super(startX, startY, PLAYER_WIDTH, PLAYER_HEIGHT, 3, 1, 2, 10, 1);
         this.mapHash = mapHash;
         loadImages();
     }
 
     public void setPlayerName(String playerName) {
         this.playerName = playerName;
-    }
-
-    public String getPlayerName() {
-        return playerName;
-    }
-
-    public int getActiveBombCount() {
-        myBombs.removeIf(bomb -> !bomb.isActive());
-        return myBombs.size();
     }
 
     // Tải ảnh theo hướng di chuyển và ảnh khi chết.
@@ -148,7 +139,7 @@ public class Player extends Mob {
             }
         }
 
-        hp = Math.max(1, maxHp / 2);
+        hp = Math.max(1, maxHp / 4);
         survival = true;
         deading = false;
         clearMovement();
