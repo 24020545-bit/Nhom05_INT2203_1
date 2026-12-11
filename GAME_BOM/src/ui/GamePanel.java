@@ -47,7 +47,7 @@ public class GamePanel extends JPanel {
     private final Timer gameTimer;
 
     private boolean isLevelCompleted;
-
+    private boolean victoryPending;
     // Khôi phục thông số đã lưu. File cũ thiếu trường nào thì lấy chỉ số gốc.
     private void restorePlayersAndBots(Properties save) {
         int count = Math.clamp(
@@ -167,6 +167,7 @@ public class GamePanel extends JPanel {
         addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
+                if (victoryPending) return;
                 if (!pressedKeys.add(e.getKeyCode())) return;
 
                 if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
@@ -430,6 +431,12 @@ public class GamePanel extends JPanel {
     private void updateGame() {
         if (isLevelCompleted) return;
 
+        if (victoryPending) {
+            removeDefeatedBots();
+            finishVictoryWhenReady();
+            return;
+        }
+
         for (int i = 0; i < Mobs.MOBS.size(); i++) {
             Mobs.MOBS.get(i).update();
         }
@@ -443,15 +450,7 @@ public class GamePanel extends JPanel {
         }
 
         activeItems.removeIf(Item::isCollected);
-
-        for (int i = Mobs.MOBS.size() - 1; i >= 0; i--) {
-            Mob mob = Mobs.MOBS.get(i);
-
-            if (!mob.isSurvival() && !(mob instanceof Player)) {
-                SoundManager.playSoundEffect("/audio/dead1.wav");
-                Mobs.MOBS.remove(i);
-            }
-        }
+        removeDefeatedBots();
 
         for (int i = activeBombs.size() - 1; i >= 0; i--) {
             Bomb bomb = activeBombs.get(i);
@@ -466,24 +465,12 @@ public class GamePanel extends JPanel {
         boolean anyPlayerAlive = players.stream().anyMatch(Player::isSurvival);
 
         if (anyPlayerAlive) {
-            long remainingBots = Mobs.MOBS.stream()
-                    .filter(mob -> !(mob instanceof Player) && mob.isSurvival())
-                    .count();
+            boolean anyBotAlive = Mobs.MOBS.stream()
+                    .anyMatch(mob -> !(mob instanceof Player) && mob.isSurvival());
 
-            if (remainingBots == 0) {
-                isLevelCompleted = true;
-                gameTimer.stop();
-                LevelSelectScreen.unlockNextLevel(currentLevel);
-                SaveManager.clearSaveFile();
-
-                SoundManager.playSoundEffect("/audio/quaman.wav");
-                JOptionPane.showMessageDialog(
-                        this,
-                        "Chúc mừng! Đội của bạn đã vượt qua Cửa ải " + currentLevel + "!",
-                        "Chiến Thắng!", JOptionPane.INFORMATION_MESSAGE
-                );
-
-                parentFrame.showScreen("LEVEL_SELECT");
+            if (!anyBotAlive) {
+                victoryPending = true;
+                finishVictoryWhenReady();
             }
         } else {
             isLevelCompleted = true;
@@ -500,6 +487,45 @@ public class GamePanel extends JPanel {
         }
     }
 
+    private void removeDefeatedBots() {
+        for (int i = Mobs.MOBS.size() - 1; i >= 0; i--) {
+            Mob mob = Mobs.MOBS.get(i);
+
+            if (mob.isSurvival() || mob instanceof Player) continue;
+
+            if (mob.isDeathAnimationPlaying()) {
+                if (mob.advanceDeathAnimation()) {
+                    SoundManager.playSoundEffect("/audio/dead1.wav");
+                }
+
+                if (mob.isDeathAnimationPlaying()) continue;
+            } else {
+                SoundManager.playSoundEffect("/audio/dead1.wav");
+            }
+
+            Mobs.MOBS.remove(i);
+        }
+    }
+
+    private void finishVictoryWhenReady() {
+        for (Mob mob : Mobs.MOBS) {
+            if (mob.isDeathAnimationPlaying()) return;
+        }
+
+        isLevelCompleted = true;
+        gameTimer.stop();
+        LevelSelectScreen.unlockNextLevel(currentLevel);
+        SaveManager.clearSaveFile();
+
+        SoundManager.playSoundEffect("/audio/quaman.wav");
+        JOptionPane.showMessageDialog(
+                this,
+                "Chúc mừng! Đội của bạn đã vượt qua Cửa ải " + currentLevel + "!",
+                "Chiến Thắng!", JOptionPane.INFORMATION_MESSAGE
+        );
+
+        parentFrame.showScreen("LEVEL_SELECT");
+    }
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);

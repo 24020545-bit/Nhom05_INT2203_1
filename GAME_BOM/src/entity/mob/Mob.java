@@ -5,13 +5,15 @@ import utils.Direction;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
-
+import java.awt.Image;
 public abstract class Mob {
     protected double x;
     protected double y;
     protected int width;
     protected int height;
     protected int CHASE_RADIUS;
+    protected static final int DEATH_FRAME_TICKS = 4;
+    private int deathAnimationTicks;
 
     protected boolean survival;
     protected boolean deading;
@@ -51,7 +53,35 @@ public abstract class Mob {
     public abstract void update();
 
     public abstract void draw(Graphics2D g2d);
+    protected int deathAnimationDuration() {
+        return 0;
+    }
 
+    public final boolean isDeathAnimationPlaying() {
+        return !survival && deading && deathAnimationTicks < deathAnimationDuration();
+    }
+
+    // Trả về true ở tick đầu để GamePanel phát âm thanh đúng một lần.
+    public final boolean advanceDeathAnimation() {
+        if (!isDeathAnimationPlaying()) return false;
+
+        boolean firstTick = deathAnimationTicks == 0;
+        deathAnimationTicks++;
+        return firstTick;
+    }
+
+    protected final float deathAnimationProgress() {
+        return (float) deathAnimationTicks / deathAnimationDuration();
+    }
+
+    protected final void drawDeathFrames(Graphics2D g2d, Image[] frames) {
+        if (!isDeathAnimationPlaying()) return;
+
+        Image frame = frames[deathAnimationTicks / DEATH_FRAME_TICKS];
+        if (frame != null) {
+            g2d.drawImage(frame, (int) x, (int) y, width, height, null);
+        }
+    }
     protected void drawHpBar(Graphics2D g2d, int barWidth, int barHeight) {
         int maxHealth = Math.max(1, getMaxHp());
         int currentHealth = Math.max(0, Math.min(hp, maxHealth));

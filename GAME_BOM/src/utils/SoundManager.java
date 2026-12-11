@@ -59,8 +59,8 @@ public final class SoundManager {
     private static MediaPlayer musicPlayer;
     private static String currentTrack;
 
-    private SoundManager() {
-    }
+//    private SoundManager() {
+//    }
 
     public static void playMenuMusic() {
         playMusic(List.of(MENU_TRACK));

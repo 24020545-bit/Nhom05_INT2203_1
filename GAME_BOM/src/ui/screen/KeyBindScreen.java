@@ -170,9 +170,9 @@ public class KeyBindScreen extends JPanel {
         KeyboardFocusManager keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         KeyEventDispatcher capture = event -> {
             if (keyboard.getActiveWindow() != dialog) return false;
-            if (event.getID() != KeyEvent.KEY_PRESSED) return true;
+            if (event.getID() != KeyEvent.KEY_PRESSED) return true;//neu kp la su kien an phim
 
-            int key = event.getKeyCode();
+            int key = event.getKeyCode();//
             if (key == KeyEvent.VK_ESCAPE) {
                 dialog.dispose();
             } else if (bindings.setKey(player, action, key)) {

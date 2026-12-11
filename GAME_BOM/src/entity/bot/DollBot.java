@@ -26,8 +26,7 @@ public class DollBot extends Mob {
     private Image leftImg;
     private Image rightImg;
     private final Image[] deadImgs = new Image[2];
-    private int animIndex;
-    private int animTimer;
+
 
     public DollBot(double x, double y, int width, int height,
                    int speed, int hp, int attackPower,
@@ -71,12 +70,11 @@ public class DollBot extends Mob {
         } else if (!chasePlayer()) {
             randomMove();
         }
+    }
 
-        animTimer++;
-        if (animTimer > 10) {
-            animIndex++;
-            animTimer = 0;
-        }
+    @Override
+    protected int deathAnimationDuration() {
+        return deadImgs.length * DEATH_FRAME_TICKS;
     }
 
     private void attackPlayer() {
@@ -148,13 +146,8 @@ public class DollBot extends Mob {
 
     @Override
     public void draw(Graphics2D g2d) {
-        if (!survival && !deading) return;
-
         if (!survival) {
-            Image deadImg = deadImgs[animIndex % deadImgs.length];
-            if (deadImg != null) {
-                g2d.drawImage(deadImg, (int) x, (int) y, width, height, null);
-            }
+            drawDeathFrames(g2d, deadImgs);
             return;
         }
 

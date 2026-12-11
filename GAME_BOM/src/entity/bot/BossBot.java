@@ -13,7 +13,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.ImageIcon;
-
+import java.awt.AlphaComposite;
 public class BossBot extends Mob {
     private static final int TILE_SIZE = 32;
     private static final int MAX_PATROL_TILES = 6;
@@ -40,7 +40,7 @@ public class BossBot extends Mob {
     private boolean isSummoning = false;
     private int summonAnimIndex = 0;
     private int summonAnimTimer = 0;
-
+    private static final int DEATH_FADE_TICKS = 16;
     public BossBot(double x, double y, int width, int height,
                    int speed, int hp, long summonCooldown,
                    int[][] mapHash) {
@@ -277,8 +277,28 @@ public class BossBot extends Mob {
 
     @Override
     public void draw(Graphics2D g2d) {
-        if (!survival && !deading) return;
+        if (!survival) {
+            if (isDeathAnimationPlaying()) {
+                Graphics2D faded = (Graphics2D) g2d.create();
+                faded.setComposite(
+                        AlphaComposite.SrcOver.derive(1f - deathAnimationProgress())
+                );
+                drawSprite(faded);
+                faded.dispose();
+            }
+            return;
+        }
 
+        drawSprite(g2d);
+        drawHpBar(g2d, width, 5);
+    }
+
+    @Override
+    protected int deathAnimationDuration() {
+        return DEATH_FADE_TICKS;
+    }
+
+    private void drawSprite(Graphics2D g2d) {
         Image currentImg;
         if (isSummoning) {
             currentImg = summonImgs[summonAnimIndex];
@@ -294,8 +314,5 @@ public class BossBot extends Mob {
             g2d.setColor(Color.YELLOW);
             g2d.drawRect((int) x, (int) y, width, height);
         }
-
-        if (!survival) return;
-        drawHpBar(g2d, width, 5);
     }
 }

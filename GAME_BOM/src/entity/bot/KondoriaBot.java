@@ -27,8 +27,7 @@ public class KondoriaBot extends Mob {
     private Image leftImg;
     private Image rightImg;
     private final Image[] deadImgs = new Image[2];
-    private int animIndex;
-    private int animTimer;
+
 
     public KondoriaBot(double x, double y, int width, int height,
                        int speed, int hp, int attackPower,
@@ -122,17 +121,13 @@ public class KondoriaBot extends Mob {
 
     @Override
     public void update() {
-        if (!survival) {
-            updateAnimation();
-            return;
-        }
+        if (!survival) return;
 
         attackPlayer();
 
         // Hoàn thành bước hiện tại trước khi gọi BFS lấy đường mới.
         if (moving) {
             moveToTargetCell();
-            updateAnimation();
             return;
         }
 
@@ -149,8 +144,12 @@ public class KondoriaBot extends Mob {
             randomMove();
         }
 
-        updateAnimation();
         clampToBounds();
+    }
+
+    @Override
+    protected int deathAnimationDuration() {
+        return deadImgs.length * DEATH_FRAME_TICKS;
     }
 
     // Lấy đường ra sàn từ BFS rồi bước theo kết quả.
@@ -166,13 +165,6 @@ public class KondoriaBot extends Mob {
         int[] next = path.get(path.size() == 1 ? 0 : 1);
         setTargetCell(next[0], next[1]);
         moveToTargetCell();
-    }
-
-    private void updateAnimation() {
-        if (++animTimer >= 10) {
-            animIndex = (animIndex + 1) % 2;
-            animTimer = 0;
-        }
     }
 
     private void attackPlayer() {
@@ -282,13 +274,8 @@ public class KondoriaBot extends Mob {
 
     @Override
     public void draw(Graphics2D g2d) {
-        if (!survival && !deading) return;
-
         if (!survival) {
-            Image img = deadImgs[animIndex];
-            if (img != null) {
-                g2d.drawImage(img, (int) x, (int) y, width, height, null);
-            }
+            drawDeathFrames(g2d, deadImgs);
             return;
         }
 

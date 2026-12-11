@@ -144,7 +144,7 @@ public class GameFrame extends JFrame {
         if ("HOME".equals(name) || "GAME_SETTING".equals(name)
                 || "KEY_BIND".equals(name) || "LEVEL_SELECT".equals(name)) {
             SoundManager.playMenuMusic();
-        }
+        }//phần chứng minh âm thanh phát nền menu ở nhưng dâu
     }
 
     public int getPlayerCount() {
