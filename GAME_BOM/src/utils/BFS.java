@@ -15,9 +15,12 @@ public final class BFS {
             {0, -1}, {0, 1}, {-1, 0}, {1, 0}
     };
 
+    // Khởi tạo riêng tư để ngăn tạo đối tượng từ bên ngoài.
+    // Lớp này chỉ cung cấp các phương thức tìm đường BFS tĩnh.
     private BFS() {}
 
-    // Tìm đường ngắn nhất tới một ô đích cụ thể.
+    // Tìm đường đi ngắn nhất từ điểm xuất phát đến đúng một ô đích chỉ định.
+    // Trả về danh sách tọa độ các bước đi theo thứ tự từ đầu tới cuối.
     public static List<int[]> findPath(int[][] map, int startCol, int startRow,
                                        int endCol, int endRow,
                                        BiPredicate<Integer, Integer> canVisit) {
@@ -25,8 +28,8 @@ public final class BFS {
                 (col, row) -> col == endCol && row == endRow);
     }
 
-    // Doll chọn người có đường BFS ngắn nhất.
-    // Kondoria chọn người gần nhất theo tọa độ rồi đuổi xuyên tường.
+    // Tìm đường đuổi theo người chơi còn sống phù hợp nhất trong phạm vi truy đuổi.
+    // Có thể chọn đường BFS ngắn nhất hoặc mục tiêu gần nhất tùy chế độ xuyên tường.
     public static List<int[]> findPathToPlayer(
             int[][] map, int startCol, int startRow, Player[] players,
             int tileSize, int chaseRadius, boolean throughWalls) {
@@ -46,6 +49,7 @@ public final class BFS {
             int dx = col - startCol;
             int dy = row - startRow;
 
+            //chaseRadius là Phạm vi đuổi
             if (!isInsideArena(map, col, row)
                     || Math.abs(dx) > chaseRadius || Math.abs(dy) > chaseRadius) {
                 continue;
@@ -67,7 +71,8 @@ public final class BFS {
         return bestPath;
     }
 
-    // Tìm ô sàn gần nhất cho bot xuyên tường. Ô bom bị loại khi duyệt.
+    // Tìm đường tới ô sàn hợp lệ gần nhất bằng thuật toán BFS.
+    // Bỏ qua các ô bom trong quá trình duyệt để tìm chỗ đứng an toàn.
     public static List<int[]> findPathToFloor(
             int[][] map, int startCol, int startRow,
             BiPredicate<Integer, Integer> canStand) {
@@ -79,7 +84,8 @@ public final class BFS {
                         && canStand.test(col, row));
     }
 
-    // BFS chung. Đường trả về gồm cả ô xuất phát và ô đích.
+    // Thực thi BFS tìm đường ngắn nhất tới ô đầu tiên thỏa điều kiện đích.
+    // Trả về đường đi gồm cả ô bắt đầu và ô đích, hoặc danh sách rỗng nếu không có.
     public static List<int[]> findNearest(int[][] map, int startCol, int startRow,
                                           BiPredicate<Integer, Integer> canVisit,
                                           BiPredicate<Integer, Integer> isGoal) {
@@ -134,24 +140,34 @@ public final class BFS {
         return List.of();
     }
 
+    // Kiểm tra mảng bản đồ 2D có hợp lệ và không rỗng hay không.
+    // Tránh lỗi truy cập chỉ số khi bản đồ chưa được khởi tạo đúng.
     private static boolean isValidMap(int[][] map) {
         return map != null && map.length > 0 && map[0] != null && map[0].length > 0;
     }
 
+    // Kiểm tra tọa độ ô có nằm trong phần sân đấu bên trong viền ngoài hay không.
+    // Giúp loại trừ các ô tường biên của bản đồ.
     private static boolean isInsideArena(int[][] map, int col, int row) {
         return col >= 1 && col < map[0].length - 1
                 && row >= 1 && row < map.length - 1;
     }
 
+    // Kiểm tra ô có thể dùng làm đường đi khi đuổi mục tiêu hay không.
+    // Chấp nhận ô trống hoặc ô đang có bom theo quy ước truy đuổi.
     private static boolean isChaseFloor(int tile) {
-        return tile == Bomb.TILE_EMPTY || isBomb(tile);
+        return tile == 0 || isBomb(tile);
     }
 
+    // Kiểm tra giá trị ô có đại diện cho bom trên bản đồ hay không.
+    // Bao gồm cả trạng thái người chơi đang đứng trên bom và bom vật thể rắn.
     private static boolean isBomb(int tile) {
         return tile == Bomb.TILE_BOMB_PLAYER_ON || tile == Bomb.TILE_BOMB_SOLID;
     }
 
+    // Kiểm tra ô có phải mặt sàn đứng được cho thực thể hay không.
+    // Bao gồm ô trống và các ô vật phẩm có mã từ 5 đến 9.
     private static boolean isFloor(int tile) {
-        return tile == Bomb.TILE_EMPTY || (tile >= 5 && tile <= 9);
+        return tile == 0 || (tile >= 5 && tile <= 9);
     }
 }

@@ -19,93 +19,76 @@ public class LevelSelectScreen extends JPanel {
     private static final int TOTAL_LEVELS = 6;
     private static int unlockedLevel = 3; // Ví dụ: đang mở khóa tới cửa ải 3
 
-    // Kích thước chuẩn ban đầu bạn đã căn chỉnh khớp với ảnh
-    private static final int BASE_WIDTH = 1024;
-    private static final int BASE_HEIGHT = 576;
+    private static final int BASE_W = 1024;
+    private static final int BASE_H = 576;
 
     private final GameFrame parentFrame;
     private Image backgroundImage;
-    private final JPanel topSpacer;
-    private final JPanel gridPanel;
-    private final GridLayout gridLayout;
-    private final JPanel bottomPanel;
+    private final JPanel levelGrid;
+    private final GridLayout levelGridLayout;
     private final JButton backBtn;
 
     public LevelSelectScreen(GameFrame frame) {
         this.parentFrame = frame;
-        // Giữ nguyên BorderLayout cũ của bạn
-        setLayout(new BorderLayout());
+        setLayout(null);
         setBackground(Color.DARK_GRAY);
 
         loadBackgroundImage("/Screen/LevelSelectScreen.png", "resources/Screen/LevelSelectScreen.png");
 
-        // 1. PHẦN TRÊN: Khoảng trống chừa cho chữ "CHỌN CỬA ẢI"
-        topSpacer = new JPanel();
-        topSpacer.setOpaque(false);
-        topSpacer.setPreferredSize(new Dimension(0, 144));
-        add(topSpacer, BorderLayout.NORTH);
-
-        // 2. PHẦN GIỮA: Bảng lưới 2 hàng x 3 cột
-        gridLayout = new GridLayout(2, 3, 47, 25);
-        gridPanel = new JPanel(gridLayout);
-        gridPanel.setOpaque(false);
-        gridPanel.setBorder(BorderFactory.createEmptyBorder(15, 167, 13, 179));
+        // Bảng lưới 2 hàng x 3 cột
+        levelGridLayout = new GridLayout(2, 3, 47, 25);
+        levelGrid = new JPanel(levelGridLayout);
+        levelGrid.setOpaque(false);
 
         buildLevelButtons();
-        add(gridPanel, BorderLayout.CENTER);
+        add(levelGrid);
 
-        // 3. PHẦN DƯỚI: Vùng chứa nút "Quay lại Cài đặt" vô hình đè lên ảnh nền
-        bottomPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
-        bottomPanel.setOpaque(false);
-        bottomPanel.setPreferredSize(new Dimension(0, 95));
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-
+        // Nút Quay lại Cài đặt vô hình đè lên nút sẵn có trên ảnh nền
         backBtn = createTransparentBackButton();
         backBtn.addActionListener(e -> frame.showScreen("GAME_SETTING"));
-        bottomPanel.add(backBtn);
+        add(backBtn);
 
-        add(bottomPanel, BorderLayout.SOUTH);
+        layoutByImage();
 
-        // Tự động nhân tỷ lệ cho các thông số BorderLayout cũ khi phóng to / thu nhỏ cửa sổ
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                scaleLayoutMargins();
+                layoutByImage();
+                repaint();
             }
         });
     }
 
-    /**
-     * Giữ nguyên công thức căn chỉnh của bạn nhưng nhân thêm tỷ lệ co giãn của cửa sổ
-     */
-    private void scaleLayoutMargins() {
-        double scaleX = (double) getWidth() / BASE_WIDTH;
-        double scaleY = (double) getHeight() / BASE_HEIGHT;
+    private void layoutByImage() {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) return;
 
-        // 1. Co giãn phần trên (144px gốc bạn đã căn)
-        topSpacer.setPreferredSize(new Dimension(0, (int) Math.round(144 * scaleY)));
+        double sx = (double) w / BASE_W;
+        double sy = (double) h / BASE_H;
 
-        // 2. Co giãn khoảng cách giữa các ô (47, 25 gốc) và viền bảng (15, 167, 13, 179 gốc bạn đã căn)
-        gridLayout.setHgap((int) Math.round(47 * scaleX));
-        gridLayout.setVgap((int) Math.round(22 * scaleY));
-        gridPanel.setBorder(BorderFactory.createEmptyBorder(
-                (int) Math.round(16 * scaleY),
-                (int) Math.round(167 * scaleX),
-                (int) Math.round(15 * scaleY),
-                (int) Math.round(179 * scaleX)
-        ));
+        // Tương ứng vùng giữa bên dưới topSpacer (144 + 15 = 159) và hai bên (167, 179)
+        int gridX = (int) Math.round(167 * sx);
+        int gridY = (int) Math.round(159 * sy);
+        int gridW = (int) Math.round((BASE_W - 167 - 179) * sx);
+        int gridH = (int) Math.round((BASE_H - 159 - 95 - 13) * sy);
+        levelGrid.setBounds(gridX, gridY, gridW, gridH);
 
-        // 3. Co giãn phần dưới (95px gốc) và vùng bấm nút Quay lại vô hình (310x60 khớp nút trên ảnh)
-        bottomPanel.setPreferredSize(new Dimension(0, (int) Math.round(95 * scaleY)));
-        bottomPanel.setBorder(BorderFactory.createEmptyBorder((int) Math.round(10 * scaleY), 0, 0, 0));
+        levelGridLayout.setHgap((int) Math.round(47 * sx));
+        levelGridLayout.setVgap((int) Math.round(22 * sy));
 
-        backBtn.setPreferredSize(new Dimension((int) Math.round(310 * scaleX), (int) Math.round(60 * scaleY)));
+        // Nút quay lại ở vùng đáy (95px cao, rộng 310px, căn giữa ngang)
+        int btnW = (int) Math.round(310 * sx);
+        int btnH = (int) Math.round(60 * sy);
+        int btnX = (w - btnW) / 2;
+        int btnY = (int) Math.round((BASE_H - 95 + 10) * sy);
+        backBtn.setBounds(btnX, btnY, btnW, btnH);
 
         revalidate();
     }
 
     public void buildLevelButtons() {
-        gridPanel.removeAll();
+        levelGrid.removeAll();
 
         for (int i = 1; i <= TOTAL_LEVELS; i++) {
             final int levelId = i;
@@ -115,11 +98,11 @@ public class LevelSelectScreen extends JPanel {
             if (isUnlocked) {
                 levelBtn.addActionListener(e -> handleLevelClick(levelId));
             }
-            gridPanel.add(levelBtn);
+            levelGrid.add(levelBtn);
         }
 
-        gridPanel.revalidate();
-        gridPanel.repaint();
+        levelGrid.revalidate();
+        levelGrid.repaint();
     }
 
     private JButton createLevelCardButton(int levelId, boolean isUnlocked) {
@@ -157,7 +140,6 @@ public class LevelSelectScreen extends JPanel {
                 int arc = Math.max(10, (int) (h * 0.16));
 
                 if (isUnlocked) {
-                    // Chỉ vẽ lớp sáng và viền vàng khi chuột đang nằm trên nút.
                     if (isHovered) {
                         g2.setColor(new Color(255, 255, 200, 55));
                         g2.fillRoundRect(2, 2, w - 4, h - 4, arc, arc);
@@ -167,7 +149,6 @@ public class LevelSelectScreen extends JPanel {
                         g2.drawRoundRect(2, 2, w - 5, h - 5, arc, arc);
                     }
                 } else {
-                    // Làm tối ải khóa và vẽ chữ ở giữa.
                     g2.setColor(new Color(0, 0, 0, 145));
                     g2.fillRoundRect(2, 2, w - 4, h - 4, arc, arc);
 
@@ -202,12 +183,8 @@ public class LevelSelectScreen extends JPanel {
         return btn;
     }
 
-    /**
-     * Nút Quay lại Cài đặt hoàn toàn trong suốt, không viền, đè lên nút đỏ sẵn có trên ảnh
-     */
     private JButton createTransparentBackButton() {
         JButton btn = new JButton();
-        btn.setPreferredSize(new Dimension(310, 60));
         btn.setContentAreaFilled(false);
         btn.setBorderPainted(false);
         btn.setFocusPainted(false);

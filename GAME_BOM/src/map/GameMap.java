@@ -44,9 +44,7 @@ public class GameMap {
             mapList.add(parseStringToMap(defaultMap));
         }
 
-        if (!mapList.isEmpty()) {
-            this.currentGrid = copyGrid(mapList.get(0));
-        }
+        this.currentGrid = copyGrid(mapList.getFirst());
     }
 
     public static synchronized GameMap getInstance() {
@@ -82,7 +80,6 @@ public class GameMap {
         for (int i = 0; i < original.length; i++) {
             copy[i] = original[i].clone();
         }
-
         return copy;
     }
 
@@ -114,8 +111,7 @@ public class GameMap {
                     .getResourceAsStream("map.txt");
 
             if (is == null) {
-                System.err.println(
-                        "Không tìm thấy file map.txt trong resources!");
+                System.err.println("Không tìm thấy file map.txt trong resources!");
                 return;
             }
 
@@ -194,7 +190,7 @@ public class GameMap {
             return new int[0][0];
         }
 
-        currentGrid = copyGrid(mapList.get(0));
+        currentGrid = copyGrid(mapList.getFirst());
         return currentGrid;
     }
 

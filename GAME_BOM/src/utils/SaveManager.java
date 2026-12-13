@@ -11,6 +11,7 @@ public class SaveManager {
     private static final String SAVE_FILE = "save.properties";
     private static int unlockedLevel = 1;
 
+    // Tải màn chơi đã mở khóa từ file lưu
     public static void loadGame() {
         File file = new File(SAVE_FILE);
         if (!file.exists()) return;
@@ -28,6 +29,7 @@ public class SaveManager {
         }
     }
 
+    // Lưu màn chơi cao nhất đã mở khóa
     public static void saveGame(int level) {
         unlockedLevel = Math.max(unlockedLevel, level);
         Properties props = new Properties();
@@ -40,7 +42,7 @@ public class SaveManager {
         }
     }
 
-    // LƯU TRẠNG THÁI CHI TIẾT: HỖ TRỢ LƯU NHIỀU PLAYER ĐỒNG THỜI
+    // Lưu toàn bộ trạng thái màn chơi (người chơi, bản đồ và bot)
     public static void saveGameProgress(int currentLevel,
                                         java.util.List<Player> players,
                                         int[][] grid) {
@@ -99,10 +101,12 @@ public class SaveManager {
         }
     }
 
+    // Xóa tiến trình lưu dở, giữ lại màn đã mở khóa
     public static void clearSaveFile() {
         saveGame(unlockedLevel);
     }
 
+    // Đọc dữ liệu tiến trình màn chơi đã lưu
     public static Properties loadGameProgress() {
         File file = new File(SAVE_FILE);
         if (!file.exists()) return null;
