@@ -144,30 +144,13 @@ public class Player extends Mob {
     }
 
     // Chỉ hồi sinh tại chỗ khi toàn bộ hitbox nằm trên sàn, tránh tường và bom.
-    public boolean revive() {
-        if (survival || mapHash == null || mapHash.length == 0) return false;
-
-        int left = (int) Math.floor(x / TILE_SIZE);
-        int right = (int) Math.floor((x + width - 1) / TILE_SIZE);
-        int top = (int) Math.floor(y / TILE_SIZE);
-        int bottom = (int) Math.floor((y + height - 1) / TILE_SIZE);
-
-        if (top < 0 || bottom >= mapHash.length || left < 0) return false;
-
-        for (int row = top; row <= bottom; row++) {
-            if (right >= mapHash[row].length) return false;
-
-            for (int col = left; col <= right; col++) {
-                int tile = mapHash[row][col];
-                if (tile != 0 && (tile < 5 || tile > 9)) return false;
-            }
-        }
+    public void revive() {
+        if (survival || mapHash == null || mapHash.length == 0) return;
 
         hp = Math.max(1, maxHp / 4);
         survival = true;
         deading = false;
         clearMovement();
-        return true;
     }
 
     // Kiểm tra xem có đứng cạnh xác player khác không

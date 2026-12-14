@@ -110,6 +110,7 @@ public class GameFrame extends JFrame {
         return menuBar;
     }
 
+    //tra ve doi duong GamePanel dang hien thi
     private GamePanel findVisibleGamePanel() {
         for (Component component : containerPanel.getComponents()) {
             if (component.isVisible() && component instanceof GamePanel panel) {

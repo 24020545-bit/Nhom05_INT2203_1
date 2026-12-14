@@ -315,36 +315,15 @@ public class GamePanel extends JPanel {
 
         if (reviveAtNanos == 0) {
             reviveAtNanos = now + REVIVE_DELAY_NANOS;
-            return;
         }
 
         if (now - reviveAtNanos < 0) return;
 
-        // Ưu tiên hồi sinh ngay tại vị trí xác; nếu bị kẹt thì thử ô của đồng đội.
-        if (reviveOnTile(fallen, fallen) || reviveOnTile(fallen, survivor)) {
-            if (!Mobs.MOBS.contains(fallen)) Mobs.add(fallen);
-            reviveAtNanos = 0;
+        fallen.revive();
+        if (!Mobs.MOBS.contains(fallen)) {
+            Mobs.add(fallen);
         }
-    }
-
-    // Căn người chơi vào ô lưới rồi dùng kiểm tra tường và bom có sẵn trong Player.
-    private boolean reviveOnTile(Player fallen, Player reference) {
-        if (reference == fallen && fallen.revive()) {
-            return true;
-        }
-
-        double oldX = fallen.getX();
-        double oldY = fallen.getY();
-
-        Rectangle bounds = reference.getBounds();
-        int col = (int) Math.floor(bounds.getCenterX() / TILE_SIZE);
-        int row = (int) Math.floor(bounds.getCenterY() / TILE_SIZE);
-        fallen.setLocation(col * TILE_SIZE, row * TILE_SIZE);
-
-        if (fallen.revive()) return true;
-
-        fallen.setLocation(oldX, oldY);
-        return false;
+        reviveAtNanos = 0;
     }
 
     private void initDefaultGame(int levelIndex, int numPlayers) {
@@ -506,7 +485,7 @@ public class GamePanel extends JPanel {
             Mobs.MOBS.remove(i);
         }
     }
-
+    //Cập nhật khi qua màn
     private void finishVictoryWhenReady() {
         for (Mob mob : Mobs.MOBS) {
             if (mob.isDeathAnimationPlaying()) return;
